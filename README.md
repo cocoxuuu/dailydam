@@ -19,7 +19,7 @@ With `config.js` left empty, the site runs in **demo mode**. Everything is saved
 ### 1. Create the database (about 5 minutes)
 
 1. Make a free account at supabase.com and create a new project. Pick a region near your friends.
-2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and your three starting games.
+2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and your three starting games. At the bottom you'll see a check that should read **games 3, rules 11, live_tables 3**. It's safe to run again any time; it skips what already exists.
 3. Open **Authentication → Emails → Templates → Magic Link** and add this line to the email body, so people also get a 6-digit code they can type in:
 
    ```

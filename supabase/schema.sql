@@ -1,18 +1,26 @@
 -- Daily Dam database. Paste this whole file into Supabase: SQL Editor → New query → Run.
--- Safe to run once on a new project.
+-- Safe to run more than once: it skips what already exists and adds what's missing.
 
 -- Players: one row per signed-in person, holding their beaver.
-create table public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
-  name text not null check (char_length(btrim(name)) between 1 and 24),
-  beaver jsonb not null default '{}'::jsonb check (pg_column_size(beaver) < 2000),
-  is_admin boolean not null default false,
-  created_at timestamptz not null default now()
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade
 );
-create unique index profiles_name_unique on public.profiles (lower(btrim(name)));
+alter table public.profiles add column if not exists name text;
+alter table public.profiles add column if not exists beaver jsonb not null default '{}'::jsonb;
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_name_check' and conrelid = 'public.profiles'::regclass) then
+    alter table public.profiles add constraint profiles_name_check check (name is not null and char_length(btrim(name)) between 1 and 24) not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'profiles_beaver_size' and conrelid = 'public.profiles'::regclass) then
+    alter table public.profiles add constraint profiles_beaver_size check (pg_column_size(beaver) < 2000) not valid;
+  end if;
+end $$;
+create unique index if not exists profiles_name_unique on public.profiles (lower(btrim(name)));
 
 -- Games on the board. kind decides who wins: points = highest, tries/time = lowest.
-create table public.games (
+create table if not exists public.games (
   id text primary key check (id ~ '^[a-z0-9-]{1,40}$'),
   name text not null check (char_length(btrim(name)) between 1 and 40),
   kind text not null default 'points' check (kind in ('points', 'tries', 'time')),
@@ -22,7 +30,7 @@ create table public.games (
 );
 
 -- One score per player, per game, per day.
-create table public.scores (
+create table if not exists public.scores (
   id bigint generated always as identity primary key,
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   game_id text not null references public.games (id) on delete cascade,
@@ -32,10 +40,10 @@ create table public.scores (
   created_at timestamptz not null default now(),
   unique (user_id, game_id, day)
 );
-create index scores_day on public.scores (day);
+create index if not exists scores_day on public.scores (day);
 
 -- Is the signed-in person an admin?
-create function public.is_admin() returns boolean
+create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
 $$;
@@ -43,6 +51,13 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.games enable row level security;
 alter table public.scores enable row level security;
+
+-- Start the rules fresh each run, so re-running never fails and never leaves old rules behind.
+do $$ declare p record; begin
+  for p in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores') loop
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+  end loop;
+end $$;
 
 -- Everyone can see the board, even before signing in.
 create policy "read profiles" on public.profiles for select using (true);
@@ -72,10 +87,26 @@ create policy "undo own or admin" on public.scores for delete to authenticated
   using ((user_id = auth.uid() and created_at > now() - interval '10 minutes') or public.is_admin());
 
 -- Live updates.
-alter publication supabase_realtime add table public.profiles, public.games, public.scores;
+do $$ declare t text; begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array['profiles', 'games', 'scores'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
 
--- Starting games.
+-- Starting games (skipped if they're already there).
 insert into public.games (id, name, kind, url, sort) values
   ('krillion', 'Krillion', 'points', 'https://krillion.io/', 0),
   ('spotle', 'Spotle', 'tries', 'https://spotle.movie/', 1),
-  ('daily-tens', 'Daily Tens', 'tries', 'https://dailytens.com/', 2);
+  ('daily-tens', 'Daily Tens', 'tries', 'https://dailytens.com/', 2)
+on conflict (id) do nothing;
+
+-- Quick check: should show games 3, rules 11, live_tables 3.
+select
+  (select count(*) from public.games) as games,
+  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores')) as rules,
+  (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores')) as live_tables;
