@@ -1,20 +1,21 @@
 // Draws a customizable beaver as an SVG string.
 // beaverSVG(look, {view:'full'|'head', line:'#2342a8'})
 (function () {
-  const LINE = '#2342a8';
-  const CREAM = '#f8f4ec';
-  const GOLD = '#e9b43a';
-  const BLUSH = '#f29bb7';
+  const LINE = '#0b1a8c';
+  const CREAM = '#ffffff';
+  const GOLD = '#ffffff';
+  const BLUSH = '#d9b08c';
 
   const OPTIONS = {
-    fur: { caramel: '#c98a52', cocoa: '#8a5a3c', honey: '#e2b46e', ash: '#a49a90', midnight: '#55556a', rose: '#e7a7a0' },
-    sweater: { cobalt: '#4a6ee0', tomato: '#e2553f', mustard: GOLD, moss: '#5d9e6a', bubblegum: BLUSH, cream: CREAM },
+    type: { girl: 'Girl', boy: 'Boy' },
+    fur: { chestnut: '#8a5a3c', cocoa: '#5e3b26', caramel: '#b07a4f', sand: '#cfa57c' },
+    sweater: { navy: LINE, white: CREAM, brown: '#8a5a3c' },
     pattern: { plain: 'Plain', stripes: 'Stripes', dots: 'Dots', zigzag: 'Zigzag' },
-    hat: { none: 'None', beanie: 'Beanie', cap: 'Cap', crown: 'Crown', headphones: 'Headphones', flower: 'Flower' },
+    hat: { none: 'None', bow: 'Bow', beanie: 'Beanie', cap: 'Cap', crown: 'Crown', headphones: 'Headphones', flower: 'Flower' },
     hold: { controller: 'Controller', mug: 'Mug', trophy: 'Trophy', none: 'Nothing' },
     face: { focused: 'Focused', happy: 'Happy', sleepy: 'Sleepy', wink: 'Wink', round: 'Wide-eyed' },
   };
-  const DEFAULT = { fur: 'caramel', sweater: 'cobalt', pattern: 'stripes', hat: 'none', hold: 'controller', face: 'focused' };
+  const DEFAULT = { type: 'boy', fur: 'chestnut', sweater: 'navy', pattern: 'stripes', hat: 'none', hold: 'controller', face: 'focused' };
 
   let uid = 0;
   const pick = (group, v) => (v in OPTIONS[group] ? v : DEFAULT[group]);
@@ -25,7 +26,7 @@
     const L = opts.line || LINE;
     const fur = OPTIONS.fur[c.fur];
     const sw = OPTIONS.sweater[c.sweater];
-    const swInk = c.sweater === 'cream' || c.sweater === 'mustard' || c.sweater === 'bubblegum' ? L : CREAM;
+    const swInk = c.sweater === 'white' ? L : CREAM;
     const id = 'bv' + ++uid;
     const o = `fill="none" stroke="${L}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"`;
     const of = (fill) => `fill="${fill}" stroke="${L}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"`;
@@ -64,6 +65,7 @@
     if (c.face === 'happy') s += arcEye(89) + arcEye(121);
     if (c.face === 'sleepy') s += lidEye(89) + lidEye(121) + `<path d="M140 40 h8 l-8 8 h8" ${thin(2.5)}/>`;
     if (c.face === 'wink') s += roundEye(89) + arcEye(121);
+    if (c.type === 'girl') s += `<path d="M83 62 l-6 -3 M84.5 58.5 l-4 -4.5 M127 62 l6 -3 M125.5 58.5 l4 -4.5" ${thin(2.6)}/>`;
     s += `<ellipse cx="74" cy="80" rx="6" ry="3.5" fill="${BLUSH}" opacity=".75"/><ellipse cx="136" cy="80" rx="6" ry="3.5" fill="${BLUSH}" opacity=".75"/>`;
     s += `<ellipse cx="105" cy="86" rx="17" ry="11" ${of(CREAM)}/>`;
     s += `<path d="M99 78 h12 c2 0 3 2 1 4 l-5 4 c-1 1 -3 1 -4 0 l-5 -4 c-2 -2 -1 -4 1 -4z" fill="${L}"/>`;
@@ -72,8 +74,8 @@
     // held item
     if (c.hold === 'controller') {
       s += `<path d="M74 116 C66 126 62 134 62 142 M136 116 C144 126 148 134 148 142" ${o}/>`;
-      s += `<path d="M70 134 h70 c14 0 21 22 11 32 c-8 8 -18 2 -23 -6 h-46 c-5 8 -15 14 -23 6 c-10 -10 -3 -32 11 -32 z" ${of('#e8e3f5')}/>`;
-      s += `<path d="M74 147 h12 M80 141 v12" ${thin(3.5)}/><circle cx="128" cy="143" r="3.4" fill="${'#e2553f'}"/><circle cx="137" cy="150" r="3.4" fill="${L}"/><path d="M99 146 h4 M107 146 h4" ${thin(3)}/>`;
+      s += `<path d="M70 134 h70 c14 0 21 22 11 32 c-8 8 -18 2 -23 -6 h-46 c-5 8 -15 14 -23 6 c-10 -10 -3 -32 11 -32 z" ${of(CREAM)}/>`;
+      s += `<path d="M74 147 h12 M80 141 v12" ${thin(3.5)}/><circle cx="128" cy="143" r="3.4" fill="${L}"/><circle cx="137" cy="150" r="3.4" fill="${L}"/><path d="M99 146 h4 M107 146 h4" ${thin(3)}/>`;
       s += `<ellipse cx="63" cy="150" rx="9" ry="11" ${of(fur)}/><ellipse cx="147" cy="150" rx="9" ry="11" ${of(fur)}/>`;
     }
     if (c.hold === 'mug') {
@@ -85,7 +87,7 @@
       s += `<path d="M74 116 C70 126 72 136 80 142 M136 116 C140 126 138 136 130 142" ${o}/>`;
       s += `<path d="M84 126 h-8 a8 8 0 0 0 4 16 M126 126 h8 a8 8 0 0 1 -4 16" ${thin(3.5)}/>`;
       s += `<path d="M84 122 h42 v14 a21 21 0 0 1 -42 0 z" ${of(GOLD)}/><path d="M105 157 v8 M94 168 h22 l2 8 h-26 z" ${of(GOLD)}/>`;
-      s += `<path d="M105 132 l2.5 5 5.5 .8 -4 3.9 1 5.5 -5 -2.6 -5 2.6 1 -5.5 -4 -3.9 5.5 -.8z" fill="${CREAM}"/>`;
+      s += `<path d="M105 132 l2.5 5 5.5 .8 -4 3.9 1 5.5 -5 -2.6 -5 2.6 1 -5.5 -4 -3.9 5.5 -.8z" fill="${L}"/>`;
       s += `<ellipse cx="80" cy="146" rx="8" ry="9" ${of(fur)}/><ellipse cx="130" cy="146" rx="8" ry="9" ${of(fur)}/>`;
     }
     if (c.hold === 'none' || c.hold === 'mug') {
@@ -93,6 +95,9 @@
       s += `<ellipse cx="148" cy="170" rx="8" ry="9" ${of(fur)}/>`;
     }
     // hats
+    if (c.hat === 'bow') {
+      s += `<path d="M130 34 L112 22 C108 30 108 40 112 46 Z M130 34 L148 22 C152 30 152 40 148 46 Z" ${of(c.sweater === 'navy' ? CREAM : L)}/><circle cx="130" cy="34" r="6" ${of(c.sweater === 'navy' ? L : CREAM)}/>`;
+    }
     if (c.hat === 'beanie') {
       s += `<path d="M64 60 C62 20 148 20 146 60 Z" ${of(sw)}/><path d="M62 52 C90 60 120 60 148 52 L148 64 C120 72 90 72 62 64 Z" ${of(sw)}/>`;
       s += `<path d="M74 58 v9 M86 60 v10 M98 61 v10 M110 61 v10 M122 60 v10 M134 58 v9" ${thin(3)}/><circle cx="105" cy="20" r="9" ${of(CREAM)}/>`;
@@ -101,7 +106,7 @@
       s += `<path d="M66 54 C66 18 144 18 144 54 Z" ${of(sw)}/><path d="M124 50 C146 46 168 52 170 60 C150 62 132 60 120 56 Z" ${of(sw)}/><circle cx="105" cy="22" r="4" fill="${L}"/><path d="M105 26 v26" ${thin(3)}/>`;
     }
     if (c.hat === 'crown') {
-      s += `<path d="M76 46 L78 16 L92 30 L105 10 L118 30 L132 16 L134 46 Z" ${of(GOLD)}/><circle cx="105" cy="36" r="4" fill="${'#e2553f'}"/>`;
+      s += `<path d="M76 46 L78 16 L92 30 L105 10 L118 30 L132 16 L134 46 Z" ${of(GOLD)}/><circle cx="105" cy="36" r="4" fill="${L}"/>`;
     }
     if (c.hat === 'headphones') {
       s += `<path d="M62 68 C58 14 152 14 148 68" fill="none" stroke="${L}" stroke-width="8" stroke-linecap="round"/>`;
@@ -109,11 +114,11 @@
     }
     if (c.hat === 'flower') {
       for (const [x, y] of [[132, 26], [142, 32], [139, 44], [126, 44], [123, 32]]) s += `<circle cx="${x}" cy="${y}" r="7" ${of(BLUSH)}/>`;
-      s += `<circle cx="132" cy="36" r="5.5" ${of(GOLD)}/>`;
+      s += `<circle cx="132" cy="36" r="5.5" ${of('#8a5a3c')}/>`;
     }
     if (full) {
       s += `<path d="M74 208 c-14 0 -18 -12 -2 -12 h14 c6 0 6 12 -12 12 z M132 208 c14 0 18 -12 2 -12 h-14 c-6 0 -6 12 12 12 z" ${of(fur)}/>`;
-      s += `<path d="M14 210 H196 a12 12 0 0 1 0 24 H14 a12 12 0 0 1 0 -24 z" ${of('#d9b48a')}/><circle cx="196" cy="222" r="5" ${o}/><path d="M40 216 h40 M120 228 h44" ${o}/>`;
+      s += `<path d="M14 210 H196 a12 12 0 0 1 0 24 H14 a12 12 0 0 1 0 -24 z" ${of('#cfa57c')}/><circle cx="196" cy="222" r="5" ${o}/><path d="M40 216 h40 M120 228 h44" ${o}/>`;
     }
     const vb = full ? '0 0 220 240' : '46 4 118 112';
     return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}</svg>`;
@@ -121,7 +126,7 @@
 
   function randomLook() {
     const r = (g) => { const k = Object.keys(OPTIONS[g]); return k[Math.floor(Math.random() * k.length)]; };
-    return { fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face') };
+    return { type: r('type'), fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face') };
   }
 
   window.Beaver = { svg: beaverSVG, OPTIONS, DEFAULT, random: randomLook };

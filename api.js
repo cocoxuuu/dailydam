@@ -11,7 +11,8 @@
 
   function supabaseApi() {
     const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+      // Keeps people signed in on this device: the session is stored in the browser and refreshed automatically.
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'daily-dam-auth' },
     });
     let user = null;
 
@@ -79,7 +80,7 @@
   }
 
   function demoApi() {
-    const KEY = 'daily-dam-demo-v1';
+    const KEY = 'daily-dam-demo-v2';
     const pad = (n) => String(n).padStart(2, '0');
     const dk = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
@@ -87,9 +88,9 @@
     let db;
     function seed() {
       const players = [
-        { id: 'p1', name: 'Maple', beaver: { fur: 'honey', sweater: 'tomato', pattern: 'stripes', hat: 'beanie', hold: 'mug', face: 'happy' } },
-        { id: 'p2', name: 'Biscuit', beaver: { fur: 'cocoa', sweater: 'moss', pattern: 'dots', hat: 'headphones', hold: 'controller', face: 'focused' } },
-        { id: 'p3', name: 'Pebble', beaver: { fur: 'ash', sweater: 'bubblegum', pattern: 'zigzag', hat: 'flower', hold: 'trophy', face: 'wink' } },
+        { id: 'p1', name: 'Maple', beaver: { type: 'girl', fur: 'sand', sweater: 'white', pattern: 'stripes', hat: 'bow', hold: 'mug', face: 'happy' } },
+        { id: 'p2', name: 'Biscuit', beaver: { type: 'boy', fur: 'cocoa', sweater: 'navy', pattern: 'dots', hat: 'headphones', hold: 'controller', face: 'focused' } },
+        { id: 'p3', name: 'Pebble', beaver: { type: 'girl', fur: 'caramel', sweater: 'brown', pattern: 'zigzag', hat: 'flower', hold: 'trophy', face: 'wink' } },
       ];
       const games = [
         { id: 'krillion', name: 'Krillion', kind: 'points', url: 'https://krillion.io/', sort: 0 },

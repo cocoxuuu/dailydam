@@ -1,6 +1,6 @@
 # Daily Dam
 
-A cozy daily leaderboard for your friends' daily games. Everyone signs in with their email, designs their own beaver, pastes their game results once a day, and watches the podium update live. There are daily winners, monthly leaderboards and an all-time board.
+A cozy daily leaderboard for your friends' daily games. Everyone signs up with their email and designs their own beaver (girl or boy, then fur, sweater, extras, what it's holding and its face), pastes their game results once a day, and watches the podium update live. There are daily winners, monthly leaderboards and an all-time board.
 
 It's a plain website (HTML, CSS and JavaScript, no build step) with [Supabase](https://supabase.com) for sign-in and the database. Both are free at friend-group size.
 
@@ -66,6 +66,7 @@ Admins can edit and delete games, remove any score, and remove players.
 - **Sleeping projects:** free Supabase projects pause after about a week with nobody using them. Daily play keeps yours awake. If it does pause, press **Restore** in the Supabase dashboard.
 - **Scoring:** each game is ranked by **highest number** (points) or **fewest guesses** (tries), plus a **fastest time** option. Admins change this with **Edit** in the Games list. New games start as highest number.
 - **Reading pasted results:** the site finds the game by its name or link in the pasted text. For the score it reads "3/10" as 3 (with "X/10", a failed round, ranking last), takes the largest number for points games, and reads times like 1:23. If it can't tell, it asks.
+- **Staying signed in:** people sign in once per device and stay signed in, because the session is saved in the browser and refreshed automatically. Leave **Authentication → Sessions → time-box** and **inactivity timeout** off so sessions never expire. A website saved to an iPhone home screen keeps its own storage, so people sign in once more there.
 - **Days:** each player's "today" follows their own clock.
 
 ## Files

@@ -115,8 +115,6 @@ function renderBoard() {
 function renderPanel() {
   const signedOut = !me, noProfile = me && !myProfile();
   $('pSignin').hidden = !signedOut; $('pBuild').hidden = !noProfile; $('pPost').hidden = signedOut || noProfile;
-  $('emailStep').hidden = !!pendingEmail; $('codeStep').hidden = !pendingEmail;
-  if (pendingEmail) $('codeTo').textContent = pendingEmail;
   if (signedOut || noProfile) return;
   // today checklist
   const t = todayKey();
@@ -189,16 +187,40 @@ function renderGames() {
 
 function render() { renderHeader(); renderBoard(); renderPanel(); renderWinners(); renderMonth(); renderGames(); }
 
-/* ---------- beaver builder ---------- */
-let draft = null;
-const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Pattern', hat: 'Hat', hold: 'Holding', face: 'Face' };
-function openBuilder() {
+/* ---------- sign-up: sign in → girl or boy → dress up → name ---------- */
+let draft = null, step = 1, editing = false;
+const TYPE_START = {
+  girl: { type: 'girl', hat: 'bow', face: 'happy', sweater: 'white', pattern: 'stripes', fur: 'caramel' },
+  boy: { type: 'boy', hat: 'cap', face: 'focused', sweater: 'navy', pattern: 'stripes', fur: 'chestnut' },
+};
+const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', hold: 'Holding', face: 'Face' };
+function openOnb(start) {
   const p = myProfile();
-  draft = { name: p?.name || '', beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
-  if (!p) draft.beaver = B.random();
+  editing = !!p;
+  if (!draft) draft = { name: p?.name || '', custom: !!p, beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
   $('bName').value = draft.name; $('bMsg').textContent = '';
-  $('bTitle').textContent = p ? 'Edit your beaver' : 'Make your beaver';
-  drawBuilder(); $('builder').showModal();
+  $('bSave').textContent = editing ? 'Save my beaver' : 'Enter the dam';
+  if (!$('onb').open) $('onb').showModal();
+  goStep(start);
+}
+function goStep(n) {
+  if (n > 1 && !me) n = 1;
+  step = n;
+  document.querySelectorAll('#onb [data-step]').forEach((sec) => { sec.hidden = +sec.dataset.step !== n; });
+  [...$('steps').children].forEach((li, i) => { li.className = (i + 1 <= n ? 'on' : '') + (editing && i === 0 ? ' off' : ''); });
+  if (n === 1) {
+    $('o1Beaver').innerHTML = B.svg({ ...B.DEFAULT, hat: 'none', hold: 'none', face: 'happy' }, { view: 'full' });
+    $('emailStep').hidden = !!pendingEmail; $('codeStep').hidden = !pendingEmail;
+    if (pendingEmail) $('codeTo').textContent = pendingEmail;
+  }
+  if (n === 2) {
+    $('types').innerHTML = ['girl', 'boy'].map((t) => {
+      const look = draft.custom && draft.beaver.type === t ? draft.beaver : { ...draft.beaver, ...TYPE_START[t] };
+      return `<button type="button" data-type="${t}" aria-pressed="${draft.beaver.type === t}">${B.svg(look, { view: 'full' })}${t === 'girl' ? 'Girl' : 'Boy'}</button>`;
+    }).join('');
+  }
+  if (n === 3) drawBuilder();
+  if (n === 4) { $('bFinal').innerHTML = B.svg(draft.beaver, { view: 'full' }); setTimeout(() => $('bName').focus(), 50); }
 }
 function drawBuilder() {
   $('bPreview').innerHTML = B.svg(draft.beaver, { view: 'full' });
@@ -209,19 +231,33 @@ function drawBuilder() {
       `<button type="button" class="${swatch ? 'sw' : 'chip'}" data-k="${k}" data-v="${v}" aria-pressed="${draft.beaver[k] === v}" ${swatch ? `style="--c:${label}" aria-label="${v}" title="${v}"` : ''}>${swatch ? '' : esc(label)}</button>`).join('')}</div></fieldset>`;
   }).join('');
 }
+async function afterSignIn() {
+  me = api.userId();
+  await refresh({ profiles: 1 });
+  if (!me) return;
+  if (myProfile()) { if ($('onb').open && step === 1) $('onb').close(); }
+  else openOnb(Math.max(step, 2));
+}
 
 /* ---------- events ---------- */
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button,[data-act]'); if (!b) return;
   const act = b.dataset.act;
-  if (act === 'signin') { $('pSignin').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('email').focus(); }
+  if (act === 'signin') { openOnb(1); setTimeout(() => $(pendingEmail ? 'code' : 'email').focus(), 50); }
   if (act === 'signout') { await api.signOut(); me = null; pendingEmail = ''; render(); }
-  if (act === 'edit' || act === 'build') openBuilder();
+  if (act === 'edit') openOnb(3);
+  if (act === 'build') openOnb(2);
+  if (b.dataset.go) goStep(+b.dataset.go);
+  if (b.dataset.type) {
+    const t = b.dataset.type;
+    if (!(draft.custom && draft.beaver.type === t)) Object.assign(draft.beaver, TYPE_START[t]);
+    goStep(3);
+  }
   if (act === 'wrong') { forcedGame = null; $('fPick').hidden = false; $('fPick').innerHTML = sortedGames().map((x) => `<button type="button" data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join(''); $('fTypeRow').hidden = false; $('fRead').textContent = 'Pick the game, and type the score if it read it wrong:'; }
   if (act === 'demo-reset') api.resetDemo?.();
   if (b.dataset.pick) { forcedGame = b.dataset.pick; renderReading(); }
   if (b.dataset.g) { sel = b.dataset.g; render(); }
-  if (b.dataset.k) { draft.beaver[b.dataset.k] = b.dataset.v; drawBuilder(); }
+  if (b.dataset.k) { draft.beaver[b.dataset.k] = b.dataset.v; draft.custom = true; drawBuilder(); }
   if (b.dataset.del) {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; return; }
     try { await api.deleteScore(b.dataset.del); await refresh({ scores: 1 }); } catch (err) { alertMsg('fMsg', "Couldn't remove that entry."); }
@@ -281,26 +317,27 @@ $('emailStep').addEventListener('submit', async (e) => {
   const email = $('email').value.trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
   $('sMsg').textContent = 'Sending…';
-  try { await api.sendCode(email); pendingEmail = email; $('sMsg').textContent = ''; render(); $('code').focus(); }
+  try { await api.sendCode(email); pendingEmail = email; $('sMsg').textContent = ''; goStep(1); $('code').focus(); }
   catch (err) { $('sMsg').textContent = /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. Check the address and try again."; }
 });
 $('codeStep').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('sMsg').textContent = 'Checking…';
-  try { await api.verifyCode(pendingEmail, $('code').value.trim()); pendingEmail = ''; $('code').value = ''; $('sMsg').textContent = ''; }
+  try { await api.verifyCode(pendingEmail, $('code').value.trim()); pendingEmail = ''; $('code').value = ''; $('sMsg').textContent = ''; await afterSignIn(); }
   catch (err) { $('sMsg').textContent = api.mode === 'demo' ? err.message : 'That code didn\'t work. Check it, or send a new one.'; }
 });
-$('resend').addEventListener('click', () => { pendingEmail = ''; $('sMsg').textContent = ''; render(); });
+$('resend').addEventListener('click', () => { pendingEmail = ''; $('sMsg').textContent = ''; goStep(1); });
 
-$('builder').addEventListener('close', () => { draft = null; });
-$('bRandom').addEventListener('click', () => { draft.beaver = B.random(); drawBuilder(); });
-$('bCancel').addEventListener('click', () => $('builder').close());
+$('onb').addEventListener('close', () => { draft = null; render(); });
+$('oClose').addEventListener('click', () => $('onb').close());
+$('bRandom').addEventListener('click', () => { draft.beaver = { ...B.random(), type: draft.beaver.type }; draft.custom = true; drawBuilder(); });
+$('bName').addEventListener('input', () => { if (draft) draft.name = $('bName').value; });
 $('bForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('bName').value.trim().slice(0, 24);
   if (!name) { $('bMsg').textContent = 'Give your beaver a name.'; return; }
   $('bMsg').textContent = 'Saving…';
-  try { await api.saveProfile({ name, beaver: draft.beaver }); await refresh({ profiles: 1 }); $('builder').close(); }
+  try { await api.saveProfile({ name, beaver: draft.beaver }); await refresh({ profiles: 1 }); $('onb').close(); }
   catch (err) { $('bMsg').textContent = /name|duplicate|unique|23505/i.test(err.message + (err.code || '')) ? 'Another beaver already has that name.' : "Couldn't save your beaver. Try again."; }
 });
 
@@ -338,16 +375,11 @@ api.init(async (what) => {
     $('live').classList.toggle('on', ok); $('liveTx').textContent = ok ? 'Live' : 'Reconnecting…';
     return;
   }
-  if (what === 'auth') {
-    me = api.userId();
-    await refresh({ profiles: 1 });
-    if (me && !myProfile()) openBuilder();
-    return;
-  }
+  if (what === 'auth') { await afterSignIn(); return; }
   await refresh({ [what]: 1 });
 }).then(async () => {
   me = api.userId();
   await refresh({ profiles: 1, games: 1, scores: 1 });
-  if (me && !myProfile()) openBuilder();
+  if (me && !myProfile()) openOnb(2);
 });
 }

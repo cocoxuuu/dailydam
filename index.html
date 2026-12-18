@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Dam</title>
-<meta name="claude:search" content="Daily Dam is a daily game leaderboard website for friends. People sign in with email, design a beaver avatar with fur, sweater, hat and face options, paste their daily game results, and see a live podium, daily winners and monthly leaderboards. Cozy cobalt-on-cream hand-drawn style.">
+<meta name="claude:search" content="Daily Dam is a daily game leaderboard website for friends. People sign in with email, design a beaver avatar with fur, sweater, hat and face options, paste their daily game results, and see a live podium, daily winners and monthly leaderboards. Hand-drawn navy and white style with brown beavers.">
 <meta name="description" content="Daily Dam: post your daily game results, design your own beaver, and see who runs the dam today.">
-<meta name="theme-color" content="#f4efe4">
+<meta name="theme-color" content="#0b1a8c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -56,26 +56,14 @@
    <aside class="panel">
     <div id="pSignin" hidden>
      <h2>Join the dam</h2>
-     <p class="pnote">Sign in with your email. No password: we send you a 6-digit code.</p>
-     <form id="emailStep">
-      <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-      <button class="go" type="submit">Send my code</button>
-     </form>
-     <form id="codeStep" hidden>
-      <p class="pnote">We sent a code to <b id="codeTo"></b>. Type it here, or tap the link in the email.</p>
-      <label for="code">6-digit code</label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-      <button class="go" type="submit">Sign in</button>
-      <button class="link" type="button" id="resend">Use a different email</button>
-     </form>
-     <p class="msg" id="sMsg" role="status"></p>
+     <p class="pnote">Make your own beaver and start posting your daily scores. Takes a minute.</p>
+     <button class="go" data-act="signin">Sign up or sign in</button>
     </div>
 
     <div id="pBuild" hidden>
      <h2>Almost there</h2>
-     <p class="pnote">Design your beaver and give it a name. It's how everyone will see you on the board.</p>
-     <button class="go" data-act="build">Make my beaver</button>
+     <p class="pnote">Your beaver isn't finished yet.</p>
+     <button class="go" data-act="build">Finish my beaver</button>
     </div>
 
     <form id="pPost" hidden>
@@ -131,27 +119,62 @@
 </main>
 <footer class="band"><div class="wrap">Days follow each player's own clock. Scores save the moment you lock them in, and everyone sees them live.</div></footer>
 
-<dialog id="builder" aria-labelledby="bTitle">
- <form id="bForm" method="dialog">
-  <div class="bgrid">
-   <div class="bleft">
-    <h2 id="bTitle">Make your beaver</h2>
-    <div class="bprev" id="bPreview"></div>
-    <label for="bName">Beaver name</label>
-    <input id="bName" maxlength="24" autocomplete="nickname" placeholder="e.g. Maple">
+<dialog id="onb" aria-labelledby="oTitle">
+ <div class="onb">
+  <div class="otop">
+   <ol class="steps" id="steps"><li>Sign in</li><li>Girl or boy</li><li>Dress up</li><li>Name</li></ol>
+   <button class="oclose" id="oClose" aria-label="Close">×</button>
+  </div>
+
+  <section data-step="1">
+   <div class="ohero"><div class="obeav" id="o1Beaver"></div>
+    <div><h2 id="oTitle">Welcome to the dam</h2><p class="lede">Sign in with your email. No password: we'll send you a 6-digit code. You'll stay signed in on this device.</p>
+     <form id="emailStep">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+      <button class="save wide" type="submit">Send my code</button>
+     </form>
+     <form id="codeStep" hidden>
+      <p class="lede">We sent a code to <b id="codeTo"></b>. Type it here, or tap the link in the email.</p>
+      <label for="code">6-digit code</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <button class="save wide" type="submit">Sign in</button>
+      <button class="link" type="button" id="resend">Use a different email</button>
+     </form>
+     <p class="msg" id="sMsg" role="status"></p>
+    </div>
    </div>
-   <div class="bright">
+  </section>
+
+  <section data-step="2" hidden>
+   <h2>Is your beaver a girl or a boy?</h2>
+   <p class="lede">You can dress them up next.</p>
+   <div class="types" id="types"></div>
+  </section>
+
+  <section data-step="3" hidden>
+   <div class="bgrid">
+    <div><h2>Dress up</h2><div class="bprev" id="bPreview"></div>
+     <button type="button" class="ghost2" id="bRandom">Surprise me</button></div>
     <div id="bOpts"></div>
    </div>
-  </div>
-  <p class="msg" id="bMsg" role="status"></p>
-  <div class="bbar">
-   <button type="button" class="ghost2" id="bRandom">Surprise me</button>
-   <span></span>
-   <button type="button" class="ghost2" id="bCancel">Cancel</button>
-   <button type="submit" class="save">Save beaver</button>
-  </div>
- </form>
+   <div class="bbar"><button type="button" class="ghost2" data-go="2">Back</button><span></span><button type="button" class="save" data-go="4">Next</button></div>
+  </section>
+
+  <section data-step="4" hidden>
+   <form id="bForm" class="oname">
+    <div class="bprev big" id="bFinal"></div>
+    <div>
+     <h2>Name your beaver</h2>
+     <p class="lede">This is how everyone sees you on the board.</p>
+     <label for="bName">Beaver name</label>
+     <input id="bName" maxlength="24" autocomplete="nickname" placeholder="e.g. Maple">
+     <p class="msg" id="bMsg" role="status"></p>
+     <div class="bbar"><button type="button" class="ghost2" data-go="3">Back</button><span></span><button type="submit" class="save" id="bSave">Enter the dam</button></div>
+    </div>
+   </form>
+  </section>
+ </div>
 </dialog>
 
 <script src="config.js"></script>
