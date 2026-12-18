@@ -1,0 +1,145 @@
+// Data layer. Uses Supabase when config.js has keys, otherwise a demo store in this browser.
+// Every backend returns rows in the same shape:
+//   profile {id, name, beaver, admin}   game {id, name, kind, url, sort}
+//   score   {id, uid, game, date, score, raw, at}
+(function () {
+  const cfg = window.DAILY_DAM_CONFIG || {};
+  const live = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
+
+  const normScore = (r) => ({ id: String(r.id), uid: r.user_id, game: r.game_id, date: r.day, score: Number(r.score), raw: r.raw || '', at: Date.parse(r.created_at) || 0 });
+  const normProfile = (r) => ({ id: r.id, name: r.name, beaver: r.beaver || {}, admin: !!r.is_admin });
+
+  function supabaseApi() {
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
+    });
+    let user = null;
+
+    async function fetchAll(table, cols, order) {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        let q = sb.from(table).select(cols).range(from, from + 999);
+        if (order) q = q.order(order);
+        const { data, error } = await q;
+        if (error) throw error;
+        out.push(...data);
+        if (data.length < 1000) return out;
+      }
+    }
+    const check = ({ error }) => { if (error) throw error; };
+
+    return {
+      mode: 'live',
+      async init(onChange) {
+        const { data } = await sb.auth.getSession();
+        user = data.session?.user || null;
+        sb.auth.onAuthStateChange((_e, session) => {
+          const next = session?.user || null;
+          if ((next && next.id) !== (user && user.id)) { user = next; onChange('auth'); }
+        });
+        sb.channel('daily-dam')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => onChange('scores'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, () => onChange('games'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => onChange('profiles'))
+          .subscribe((status) => onChange('status:' + status));
+      },
+      userId: () => (user ? user.id : null),
+      email: () => (user ? user.email : ''),
+      async sendCode(email) {
+        check(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } }));
+      },
+      async verifyCode(email, token) {
+        check(await sb.auth.verifyOtp({ email, token, type: 'email' }));
+      },
+      async signOut() { await sb.auth.signOut(); user = null; },
+      async load(what) {
+        const r = {};
+        if (what.profiles) r.profiles = (await fetchAll('profiles', 'id,name,beaver,is_admin')).map(normProfile);
+        if (what.games) r.games = await fetchAll('games', 'id,name,kind,url,sort', 'sort');
+        if (what.scores) r.scores = (await fetchAll('scores', 'id,user_id,game_id,day,score,raw,created_at', 'id')).map(normScore);
+        return r;
+      },
+      async saveProfile(p) {
+        // Players may only update name and beaver, so edit first and insert only when new.
+        const { data, error } = await sb.from('profiles').update({ name: p.name, beaver: p.beaver }).eq('id', user.id).select('id');
+        if (error) throw error;
+        if (!data.length) check(await sb.from('profiles').insert({ id: user.id, name: p.name, beaver: p.beaver }));
+      },
+      async addScore(s) {
+        const { error } = await sb.from('scores').insert({ user_id: user.id, game_id: s.game, day: s.date, score: s.score, raw: s.raw || null });
+        if (error && error.code === '23505') throw new Error('already');
+        if (error) throw error;
+      },
+      async deleteScore(id) { check(await sb.from('scores').delete().eq('id', id)); },
+      async addGame(g) { check(await sb.from('games').insert(g)); },
+      async updateGame(g) { check(await sb.from('games').update({ name: g.name, kind: g.kind, url: g.url }).eq('id', g.id)); },
+      async deleteGame(id) { check(await sb.from('games').delete().eq('id', id)); },
+      async deletePlayer(id) { check(await sb.from('profiles').delete().eq('id', id)); },
+    };
+  }
+
+  function demoApi() {
+    const KEY = 'daily-dam-demo-v1';
+    const pad = (n) => String(n).padStart(2, '0');
+    const dk = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
+    let onChange = () => {};
+    let db;
+    function seed() {
+      const players = [
+        { id: 'p1', name: 'Maple', beaver: { fur: 'honey', sweater: 'tomato', pattern: 'stripes', hat: 'beanie', hold: 'mug', face: 'happy' } },
+        { id: 'p2', name: 'Biscuit', beaver: { fur: 'cocoa', sweater: 'moss', pattern: 'dots', hat: 'headphones', hold: 'controller', face: 'focused' } },
+        { id: 'p3', name: 'Pebble', beaver: { fur: 'ash', sweater: 'bubblegum', pattern: 'zigzag', hat: 'flower', hold: 'trophy', face: 'wink' } },
+      ];
+      const games = [
+        { id: 'krillion', name: 'Krillion', kind: 'points', url: 'https://krillion.io/', sort: 0 },
+        { id: 'spotle', name: 'Spotle', kind: 'tries', url: 'https://spotle.movie/', sort: 1 },
+        { id: 'daily-tens', name: 'Daily Tens', kind: 'tries', url: 'https://dailytens.com/', sort: 2 },
+      ];
+      const scores = [];
+      let n = 1;
+      for (let d = 0; d < 20; d++) for (const p of players) for (const g of games) {
+        if ((d + p.id.length + g.sort) % 4 === 0 && d === 0 && p.id === 'p3') continue;
+        const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 10 + ((d * 5 + p.id.charCodeAt(1)) % 12) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
+        scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
+      }
+      return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, next: n };
+    }
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+    try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { db = seed(); }
+    const changed = (what) => { save(); setTimeout(() => onChange(what), 30); };
+    return {
+      mode: 'demo',
+      async init(cb) { onChange = cb; setTimeout(() => cb('status:SUBSCRIBED'), 50); },
+      userId: () => db.me,
+      email: () => db.email,
+      async sendCode(email) { db.pending = email; },
+      async verifyCode(email, code) {
+        if (!/^\d{6}$/.test(code)) throw new Error('In demo mode any 6 digits work.');
+        db.me = 'me-' + email.toLowerCase(); db.email = email; changed('auth');
+      },
+      async signOut() { db.me = null; db.email = ''; changed('auth'); },
+      async load() { return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores })); },
+      async saveProfile(p) {
+        if (db.profiles.some((x) => x.id !== db.me && x.name.toLowerCase() === p.name.toLowerCase())) throw new Error('name taken');
+        const ex = db.profiles.find((x) => x.id === db.me);
+        if (ex) Object.assign(ex, { name: p.name, beaver: p.beaver });
+        else db.profiles.push({ id: db.me, name: p.name, beaver: p.beaver, admin: db.profiles.every((x) => !x.admin) });
+        changed('profiles');
+      },
+      async addScore(s) {
+        if (db.scores.some((x) => x.uid === db.me && x.game === s.game && x.date === s.date)) throw new Error('already');
+        db.scores.push({ id: String(db.next++), uid: db.me, game: s.game, date: s.date, score: s.score, raw: s.raw || '', at: Date.now() });
+        changed('scores');
+      },
+      async deleteScore(id) { db.scores = db.scores.filter((x) => x.id !== id); changed('scores'); },
+      async addGame(g) { db.games.push(g); changed('games'); },
+      async updateGame(g) { Object.assign(db.games.find((x) => x.id === g.id), g); changed('games'); },
+      async deleteGame(id) { db.games = db.games.filter((x) => x.id !== id); db.scores = db.scores.filter((x) => x.game !== id); changed('games'); },
+      async deletePlayer(id) { db.profiles = db.profiles.filter((x) => x.id !== id); db.scores = db.scores.filter((x) => x.uid !== id); changed('profiles'); },
+      resetDemo() { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); },
+    };
+  }
+
+  window.DamApi = live ? supabaseApi() : demoApi();
+})();

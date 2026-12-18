@@ -1,0 +1,81 @@
+# Daily Dam
+
+A cozy daily leaderboard for your friends' daily games. Everyone signs in with their email, designs their own beaver, pastes their game results once a day, and watches the podium update live. There are daily winners, monthly leaderboards and an all-time board.
+
+It's a plain website (HTML, CSS and JavaScript, no build step) with [Supabase](https://supabase.com) for sign-in and the database. Both are free at friend-group size.
+
+## Try it first
+
+Open `index.html` through any local web server, for example:
+
+```bash
+npx serve .
+```
+
+With `config.js` left empty, the site runs in **demo mode**. Everything is saved only in your browser, there are three sample beavers, and any 6-digit code signs you in.
+
+## Put it online
+
+### 1. Create the database (about 5 minutes)
+
+1. Make a free account at supabase.com and create a new project. Pick a region near your friends.
+2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and your three starting games.
+3. Open **Authentication → Emails → Templates → Magic Link** and add this line to the email body, so people also get a 6-digit code they can type in:
+
+   ```
+   Your code: {{ .Token }}
+   ```
+
+4. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `config.js`. Both are meant to be public. The database rules decide what anyone can do.
+
+### 2. Host the site (about 5 minutes)
+
+1. Push this folder to a GitHub repository.
+2. Make a free account at vercel.com, choose **Add New → Project**, and import the repository. Leave the framework as **Other** with no build command, then press **Deploy**.
+3. You'll get an address like `daily-dam.vercel.app`.
+
+Netlify and Cloudflare Pages work the same way.
+
+### 3. Tell Supabase your address
+
+In Supabase, open **Authentication → URL Configuration**:
+
+- Set **Site URL** to your site's address, for example `https://daily-dam.vercel.app`.
+- Add the same address under **Redirect URLs**.
+
+Do this again if you add a custom domain.
+
+### 4. Your own domain (optional)
+
+Buy a domain, for example from Cloudflare or Namecheap. In Vercel, open **Project → Settings → Domains**, add it, and follow the DNS instructions. Then update the URLs in step 3.
+
+### 5. Make yourself the admin
+
+Sign in on the live site and make your beaver. Then, in the Supabase SQL Editor, run this with your beaver's name:
+
+```sql
+update public.profiles set is_admin = true where name = 'YourBeaverName';
+```
+
+Admins can edit and delete games, remove any score, and remove players.
+
+## Good to know
+
+- **Who can join:** anyone with the link can sign up with an email. If someone you don't know joins, remove them in the **Players** list at the bottom of the page (only admins see it).
+- **Email limits:** Supabase's built-in email sender only allows a handful of sign-in emails per hour, which is fine for testing. Before inviting the whole group, connect a free email service such as Resend in **Authentication → Emails → SMTP Settings**.
+- **Sleeping projects:** free Supabase projects pause after about a week with nobody using them. Daily play keeps yours awake. If it does pause, press **Restore** in the Supabase dashboard.
+- **Scoring:** each game is ranked by **highest number** (points) or **fewest guesses** (tries), plus a **fastest time** option. Admins change this with **Edit** in the Games list. New games start as highest number.
+- **Reading pasted results:** the site finds the game by its name or link in the pasted text. For the score it reads "3/10" as 3 (with "X/10", a failed round, ranking last), takes the largest number for points games, and reads times like 1:23. If it can't tell, it asks.
+- **Days:** each player's "today" follows their own clock.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `index.html` | The page |
+| `styles.css` | The look |
+| `app.js` | Board, posting, leaderboards and the beaver builder |
+| `beaver.js` | Draws every beaver from its chosen look |
+| `api.js` | Talks to Supabase, or the demo store |
+| `config.js` | Your Supabase project URL and public key |
+| `supabase/schema.sql` | Database tables and access rules |

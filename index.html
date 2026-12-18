@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Dam</title>
+<meta name="description" content="Daily Dam: post your daily game results, design your own beaver, and see who runs the dam today.">
+<meta name="theme-color" content="#f4efe4">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<p class="demo" id="demo" hidden>Demo mode: everything is saved only in this browser, with sample beavers. Connect Supabase in config.js to go live. <button data-act="demo-reset">Reset demo</button></p>
+
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div class="title">
+    <div class="mascot" id="mascot"></div>
+    <div class="words">
+     <h1>Daily<br>Dam</h1>
+     <p class="sub">Our daily games, one shot each. Paste your result and see who runs the dam today.</p>
+    </div>
+   </div>
+   <div class="right">
+    <div class="acct" id="acct"></div>
+    <div class="day">
+     <button id="prev" aria-label="Previous day">‹</button>
+     <strong id="dayLabel">Today</strong>
+     <button id="next" aria-label="Next day">›</button>
+    </div>
+    <div class="live" id="live"><i></i><span id="liveTx">Connecting…</span></div>
+   </div>
+  </div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+ </div>
+</header>
+
+<main>
+ <section class="band">
+  <div class="wrap stage">
+   <div>
+    <div class="ghead"><h2 id="gTitle">Loading the board…</h2><a id="gPlay" class="play" hidden>Play</a></div>
+    <p class="note" id="gMeta"></p>
+    <div class="podium" id="podium"></div>
+    <div class="floor"></div>
+    <ol class="rank" id="rank"></ol>
+    <p class="note" id="rankNote"></p>
+   </div>
+
+   <aside class="panel">
+    <div id="pSignin" hidden>
+     <h2>Join the dam</h2>
+     <p class="pnote">Sign in with your email. No password: we send you a 6-digit code.</p>
+     <form id="emailStep">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+      <button class="go" type="submit">Send my code</button>
+     </form>
+     <form id="codeStep" hidden>
+      <p class="pnote">We sent a code to <b id="codeTo"></b>. Type it here, or tap the link in the email.</p>
+      <label for="code">6-digit code</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+      <button class="go" type="submit">Sign in</button>
+      <button class="link" type="button" id="resend">Use a different email</button>
+     </form>
+     <p class="msg" id="sMsg" role="status"></p>
+    </div>
+
+    <div id="pBuild" hidden>
+     <h2>Almost there</h2>
+     <p class="pnote">Design your beaver and give it a name. It's how everyone will see you on the board.</p>
+     <button class="go" data-act="build">Make my beaver</button>
+    </div>
+
+    <form id="pPost" hidden>
+     <h2>Post today's result</h2>
+     <label for="fRaw">Paste your result</label>
+     <textarea id="fRaw" placeholder="Tap Share in the game, then paste here"></textarea>
+     <div class="read" id="fRead" aria-live="polite"></div>
+     <div class="pick" id="fPick" hidden></div>
+     <div id="fTypeRow" hidden><label for="fType" class="sr">Score</label><input id="fType" inputmode="decimal" autocomplete="off" placeholder="Your score"></div>
+     <button class="go" id="fGo" type="submit" disabled>Lock it in</button>
+     <p class="msg" id="fMsg" role="status"></p>
+     <h3>Your day</h3>
+     <ul class="today" id="todayList"></ul>
+    </form>
+   </aside>
+  </div>
+ </section>
+
+ <section class="band alt">
+  <div class="wrap">
+   <h2 id="winTitle">Today's winners</h2>
+   <div class="wins" id="wins"></div>
+  </div>
+ </section>
+
+ <section class="band">
+  <div class="wrap">
+   <div class="ghead"><h2 id="mTitle">This month</h2>
+    <div class="mnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mAll" class="pill">All time</button><button id="mNext" aria-label="Next month">›</button></div></div>
+   <p class="note">One win for topping a game on a day. Ties share the win. A new board starts on the 1st.</p>
+   <div class="bars" id="bars"></div>
+  </div>
+ </section>
+
+ <section class="band alt">
+  <div class="wrap">
+   <h2>Games</h2>
+   <div class="glist" id="glist"></div>
+   <p class="pnote" id="gSignin">Sign in to add a game.</p>
+   <form class="addg" id="addg" hidden>
+    <div><label for="gName">Game name</label><input id="gName" placeholder="e.g. Krillion" autocomplete="off"></div>
+    <div><label for="gUrl">Link</label><input id="gUrl" type="url" placeholder="https://" autocomplete="off"></div>
+    <button type="submit">Add game</button>
+   </form>
+   <p class="msg" id="gMsg" role="status"></p>
+   <div id="players" hidden>
+    <h2 class="sp">Players</h2>
+    <p class="pnote">Only you see this, as an admin.</p>
+    <div class="glist" id="plist"></div>
+   </div>
+  </div>
+ </section>
+</main>
+<footer class="band"><div class="wrap">Days follow each player's own clock. Scores save the moment you lock them in, and everyone sees them live.</div></footer>
+
+<dialog id="builder" aria-labelledby="bTitle">
+ <form id="bForm" method="dialog">
+  <div class="bgrid">
+   <div class="bleft">
+    <h2 id="bTitle">Make your beaver</h2>
+    <div class="bprev" id="bPreview"></div>
+    <label for="bName">Beaver name</label>
+    <input id="bName" maxlength="24" autocomplete="nickname" placeholder="e.g. Maple">
+   </div>
+   <div class="bright">
+    <div id="bOpts"></div>
+   </div>
+  </div>
+  <p class="msg" id="bMsg" role="status"></p>
+  <div class="bbar">
+   <button type="button" class="ghost2" id="bRandom">Surprise me</button>
+   <span></span>
+   <button type="button" class="ghost2" id="bCancel">Cancel</button>
+   <button type="submit" class="save">Save beaver</button>
+  </div>
+ </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="beaver.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

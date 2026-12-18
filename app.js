@@ -1,0 +1,353 @@
+{
+const api = window.DamApi, B = window.Beaver;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const todayKey = () => dkey(new Date());
+const KINDS = { points: { hi: true, word: 'Highest number wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
+const isHttps = (u) => /^https:\/\//.test(u || '');
+
+let games = [], scores = [], profiles = [];
+let day = todayKey(), month = todayKey().slice(0, 7), sel = null;
+let me = null, pendingEmail = '', busy = false;
+let forcedGame = null;
+
+const profile = (id) => profiles.find((p) => p.id === id);
+const myProfile = () => (me ? profile(me) : null);
+const isAdmin = () => !!myProfile()?.admin;
+const gById = (id) => games.find((g) => g.id === id);
+const sortedGames = () => [...games].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name));
+const nm = (id) => (id === me ? 'You' : profile(id)?.name || 'Former player');
+const head = (id) => B.svg(profile(id)?.beaver || {}, { view: 'head' });
+const fmt = (g, v) => {
+  if (!g) return String(v);
+  if (g.kind === 'time') return Math.floor(v / 60) + ':' + pad(Math.round(v % 60));
+  if (g.kind === 'tries') return v + (v == 1 ? ' guess' : ' guesses');
+  return Number(v).toLocaleString();
+};
+
+function ranked(gid, dk) {
+  const g = gById(gid); if (!g) return [];
+  const hi = KINDS[g.kind]?.hi !== false;
+  const rows = scores.filter((s) => s.game === gid && s.date === dk).map((s) => ({ ...s }))
+    .sort((a, b) => (hi ? b.score - a.score : a.score - b.score) || a.at - b.at);
+  let r = 0, prev = null;
+  rows.forEach((s, i) => { if (s.score !== prev) { r = i + 1; prev = s.score; } s.rank = r; });
+  return rows;
+}
+
+/* ---------- reading a pasted result ---------- */
+function detectGame(text) {
+  const lo = text.toLowerCase(), flat = lo.replace(/[^a-z0-9]/g, '');
+  const hits = games.filter((g) => {
+    const n = g.name.toLowerCase();
+    let host = '';
+    try { host = isHttps(g.url) ? new URL(g.url).hostname.replace(/^www\./, '').split('.')[0] : ''; } catch (e) {}
+    return lo.includes(n) || flat.includes(n.replace(/[^a-z0-9]/g, '')) || (host.length > 3 && flat.includes(host));
+  });
+  return hits.length === 1 ? hits[0] : hits.sort((a, b) => b.name.length - a.name.length)[0] || null;
+}
+function readScore(g, text) {
+  let t = ' ' + text.replace(/https?:\/\/\S+/g, ' ').replace(/#\s*\d[\d,]*/g, ' ')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ') + ' ';
+  for (const x of games) t = t.split(x.name).join(' ');
+  if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
+  const f = t.match(/\b(\d+|X)\s*\/\s*(\d+)\b/i);
+  if (f) return /x/i.test(f[1]) ? +f[2] + 1 : +f[1];
+  const n = (t.replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((v) => !(v >= 2020 && v <= 2035));
+  if (!n.length) return null;
+  return g.kind === 'points' ? Math.max(...n) : n[0];
+}
+function parseTyped(g, t) {
+  t = String(t).trim(); if (!t) return NaN;
+  if (g.kind === 'time' && t.includes(':')) return t.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
+  return Number(t.replace(/,/g, ''));
+}
+function reading() {
+  const text = $('fRaw').value;
+  const g = forcedGame ? gById(forcedGame) : detectGame(text);
+  const v = g && text.trim() ? readScore(g, text) : null;
+  return { text, g, v };
+}
+
+/* ---------- rendering ---------- */
+function renderHeader() {
+  const t = todayKey();
+  $('dayLabel').textContent = day === t ? 'Today' : parseKey(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  $('next').disabled = day >= t;
+  const p = myProfile();
+  $('mascot').innerHTML = B.svg(p?.beaver || B.DEFAULT, { view: 'full' });
+  $('acct').innerHTML = !me ? `<button class="ghost" data-act="signin">Sign in</button>`
+    : p ? `<button class="mebtn" data-act="edit" title="Edit your beaver"><span class="hd">${head(me)}</span>${esc(p.name)}</button><button class="ghost" data-act="signout">Sign out</button>`
+    : `<button class="ghost" data-act="build">Make your beaver</button><button class="ghost" data-act="signout">Sign out</button>`;
+  const list = sortedGames();
+  if (sel && !gById(sel)) sel = null;
+  if (!sel && list.length) sel = list[0].id;
+  $('tabs').innerHTML = list.map((g) => {
+    const n = scores.filter((s) => s.game === g.id && s.date === day).length;
+    return `<button role="tab" data-g="${esc(g.id)}" aria-selected="${g.id === sel}">${esc(g.name)}<small>${n}</small></button>`;
+  }).join('');
+}
+
+function renderBoard() {
+  const g = gById(sel);
+  if (!g) {
+    $('gTitle').textContent = games.length ? '' : 'No games yet';
+    $('gPlay').hidden = true; $('gMeta').textContent = ''; $('podium').innerHTML = ''; $('rank').innerHTML = ''; $('rankNote').textContent = ''; return;
+  }
+  const rows = ranked(g.id, day);
+  $('gTitle').textContent = g.name;
+  $('gPlay').hidden = !isHttps(g.url); if (isHttps(g.url)) $('gPlay').href = g.url; $('gPlay').textContent = 'Play ' + g.name + ' ↗';
+  $('gMeta').textContent = (rows.length ? rows.length + ' played · ' : '') + KINDS[g.kind].word.toLowerCase();
+  const slot = (r, cls, num) => r
+    ? `<div class="step ${cls}"><div class="who"><div class="av">${head(r.uid)}</div><b>${esc(nm(r.uid))}</b><span>${esc(fmt(g, r.score))}</span></div><div class="block">${r.rank}</div></div>`
+    : `<div class="step ${cls} empty"><div class="who"><b>Open spot</b></div><div class="block">${num}</div></div>`;
+  $('podium').innerHTML = slot(rows[1], 'p2', 2) + slot(rows[0], 'p1', 1) + slot(rows[2], 'p3', 3);
+  $('rank').innerHTML = rows.map((r) => {
+    const mine = r.uid === me, canDel = isAdmin() || (mine && day === todayKey() && Date.now() - r.at < 10 * 60e3);
+    return `<li class="${mine ? 'me' : ''}"><span class="n">${r.rank}</span><span class="nm"><span class="mini">${head(r.uid)}</span>${esc(nm(r.uid))}</span><span class="s">${esc(fmt(g, r.score))}</span>${r.raw ? `<pre>${esc(r.raw)}</pre>` : ''}${canDel ? `<button class="x" data-del="${esc(r.id)}">${mine && !isAdmin() ? 'Undo (first 10 minutes)' : 'Remove entry'}</button>` : ''}</li>`;
+  }).join('');
+  $('rankNote').textContent = rows.length ? '' : day === todayKey() ? 'Nobody has posted yet today. First one sets the bar.' : 'Nobody played this one that day.';
+}
+
+function renderPanel() {
+  const signedOut = !me, noProfile = me && !myProfile();
+  $('pSignin').hidden = !signedOut; $('pBuild').hidden = !noProfile; $('pPost').hidden = signedOut || noProfile;
+  $('emailStep').hidden = !!pendingEmail; $('codeStep').hidden = !pendingEmail;
+  if (pendingEmail) $('codeTo').textContent = pendingEmail;
+  if (signedOut || noProfile) return;
+  // today checklist
+  const t = todayKey();
+  $('todayList').innerHTML = sortedGames().map((g) => {
+    const s = scores.find((x) => x.game === g.id && x.date === t && x.uid === me);
+    const r = s && ranked(g.id, t).find((x) => x.uid === me);
+    return `<li class="${s ? 'done' : ''}"><b>${esc(g.name)}</b>${s ? `<span>${esc(fmt(g, s.score))} · #${r?.rank ?? '–'}</span>` : isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : '<span>Not yet</span>'}</li>`;
+  }).join('');
+  renderReading();
+}
+
+function renderReading() {
+  const { text, g, v } = reading();
+  const out = $('fRead'), pickRow = $('fPick'), typeRow = $('fTypeRow');
+  pickRow.hidden = true; typeRow.hidden = true;
+  if (!text.trim()) { out.textContent = ''; $('fGo').disabled = true; return; }
+  if (!g) {
+    out.textContent = "Which game is this? Tap one:";
+    pickRow.hidden = false;
+    pickRow.innerHTML = sortedGames().map((x) => `<button type="button" data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join('');
+    $('fGo').disabled = true; return;
+  }
+  const already = scores.some((x) => x.game === g.id && x.date === todayKey() && x.uid === me);
+  if (already) { out.textContent = `You've already posted ${g.name} today. Back tomorrow!`; $('fGo').disabled = true; return; }
+  const typed = $('fType').value.trim();
+  if (v == null && !typed) {
+    out.textContent = `Looks like ${g.name}, but I can't spot the score. Type it here:`;
+    typeRow.hidden = false; $('fGo').disabled = true; return;
+  }
+  if (typed) typeRow.hidden = false;
+  const val = typed ? parseTyped(g, typed) : v;
+  out.innerHTML = `<b>${esc(g.name)}</b> · ${esc(Number.isFinite(val) ? fmt(g, val) : '?')}${forcedGame ? '' : ' <button type="button" class="link" data-act="wrong">Not right?</button>'}`;
+  $('fGo').disabled = busy || !Number.isFinite(val) || val < 0;
+}
+
+function renderWinners() {
+  const t = todayKey();
+  $('winTitle').textContent = day === t ? "Today's winners" : 'Winners on ' + parseKey(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const list = sortedGames();
+  $('wins').innerHTML = list.length ? list.map((g) => {
+    const rows = ranked(g.id, day).filter((r) => r.rank === 1);
+    return `<div class="win"><small>${esc(g.name)}</small>${rows.length ? `<div class="wrow"><span class="hd">${head(rows[0].uid)}</span><div><b>${esc(rows.map((r) => nm(r.uid)).join(' & '))}</b><span>${esc(fmt(g, rows[0].score))}</span></div></div>` : '<p class="none">No scores yet</p>'}</div>`;
+  }).join('') : '<p class="note">No games yet.</p>';
+}
+
+function renderMonth() {
+  const all = month === 'all', cur = todayKey().slice(0, 7);
+  $('mTitle').textContent = all ? 'All-time leaderboard' : (month === cur ? 'This month · ' : '') + parseKey(month + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('mAll').setAttribute('aria-pressed', all); $('mAll').textContent = all ? 'Back to months' : 'All time';
+  $('mPrev').disabled = all; $('mNext').disabled = all || month >= cur;
+  const inM = scores.filter((x) => all || x.date.startsWith(month));
+  const w = {}, pl = {};
+  for (const x of inM) pl[x.uid] = (pl[x.uid] || 0) + 1;
+  const days = [...new Set(inM.map((x) => x.date))];
+  for (const g of games) for (const d of days) for (const r of ranked(g.id, d)) if (r.rank === 1) w[r.uid] = (w[r.uid] || 0) + 1;
+  const rows = Object.keys(pl).map((id) => [id, w[id] || 0]).sort((a, b) => b[1] - a[1] || pl[b[0]] - pl[a[0]]);
+  const max = rows[0]?.[1] || 1;
+  $('bars').innerHTML = rows.length ? rows.map(([id, n]) => `<div class="bar"><span class="nm"><span class="mini">${head(id)}</span><span>${esc(nm(id))}<small>${pl[id]} played</small></span></span><div class="tr"><div class="fl" style="width:${n ? Math.max(4, (n / max) * 100) : 0}%"></div></div><b>${n} ${n == 1 ? 'win' : 'wins'}</b></div>`).join('')
+    : `<p class="note">${all || month === cur ? 'Wins show up here once people start posting.' : 'Nobody played that month.'}</p>`;
+}
+
+function renderGames() {
+  const admin = isAdmin();
+  $('glist').innerHTML = sortedGames().map((g) => `<div class="grow" data-row="${esc(g.id)}"><b>${esc(g.name)}</b>${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}<span>${esc(KINDS[g.kind]?.word || '')}</span>${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div>`).join('') || '<p class="note">No games yet.</p>';
+  $('addg').hidden = !me || !myProfile();
+  $('gSignin').hidden = !!(me && myProfile());
+  $('players').hidden = !admin;
+  if (admin) $('plist').innerHTML = profiles.filter((p) => p.id !== me).map((p) => `<div class="grow"><span class="mini">${head(p.id)}</span><b>${esc(p.name)}</b><button data-kick="${esc(p.id)}">Remove player</button></div>`).join('') || '<p class="note">No other players yet.</p>';
+}
+
+function render() { renderHeader(); renderBoard(); renderPanel(); renderWinners(); renderMonth(); renderGames(); }
+
+/* ---------- beaver builder ---------- */
+let draft = null;
+const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Pattern', hat: 'Hat', hold: 'Holding', face: 'Face' };
+function openBuilder() {
+  const p = myProfile();
+  draft = { name: p?.name || '', beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
+  if (!p) draft.beaver = B.random();
+  $('bName').value = draft.name; $('bMsg').textContent = '';
+  $('bTitle').textContent = p ? 'Edit your beaver' : 'Make your beaver';
+  drawBuilder(); $('builder').showModal();
+}
+function drawBuilder() {
+  $('bPreview').innerHTML = B.svg(draft.beaver, { view: 'full' });
+  $('bOpts').innerHTML = Object.keys(LABELS).map((k) => {
+    const opts = B.OPTIONS[k];
+    const swatch = k === 'fur' || k === 'sweater';
+    return `<fieldset><legend>${LABELS[k]}</legend><div class="opts">${Object.entries(opts).map(([v, label]) =>
+      `<button type="button" class="${swatch ? 'sw' : 'chip'}" data-k="${k}" data-v="${v}" aria-pressed="${draft.beaver[k] === v}" ${swatch ? `style="--c:${label}" aria-label="${v}" title="${v}"` : ''}>${swatch ? '' : esc(label)}</button>`).join('')}</div></fieldset>`;
+  }).join('');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button,[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'signin') { $('pSignin').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('email').focus(); }
+  if (act === 'signout') { await api.signOut(); me = null; pendingEmail = ''; render(); }
+  if (act === 'edit' || act === 'build') openBuilder();
+  if (act === 'wrong') { forcedGame = null; $('fPick').hidden = false; $('fPick').innerHTML = sortedGames().map((x) => `<button type="button" data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join(''); $('fTypeRow').hidden = false; $('fRead').textContent = 'Pick the game, and type the score if it read it wrong:'; }
+  if (act === 'demo-reset') api.resetDemo?.();
+  if (b.dataset.pick) { forcedGame = b.dataset.pick; renderReading(); }
+  if (b.dataset.g) { sel = b.dataset.g; render(); }
+  if (b.dataset.k) { draft.beaver[b.dataset.k] = b.dataset.v; drawBuilder(); }
+  if (b.dataset.del) {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; return; }
+    try { await api.deleteScore(b.dataset.del); await refresh({ scores: 1 }); } catch (err) { alertMsg('fMsg', "Couldn't remove that entry."); }
+  }
+  if (b.dataset.rm) {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again: deletes its scores too'; return; }
+    try { await api.deleteGame(b.dataset.rm); await refresh({ games: 1, scores: 1 }); } catch (err) { alertMsg('gMsg', "Couldn't delete."); }
+  }
+  if (b.dataset.kick) {
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again: removes their scores'; return; }
+    try { await api.deletePlayer(b.dataset.kick); await refresh({ profiles: 1, scores: 1 }); } catch (err) { alertMsg('gMsg', "Couldn't remove that player."); }
+  }
+  if (b.dataset.edit) {
+    const g = gById(b.dataset.edit), row = b.closest('.grow');
+    row.innerHTML = `<input id="en" value="${esc(g.name)}" aria-label="Game name"><select id="ek" aria-label="Ranking">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${g.kind === k ? ' selected' : ''}>${v.word}</option>`).join('')}</select><input id="eu" value="${esc(g.url || '')}" placeholder="https://" aria-label="Link"><button data-save="${esc(g.id)}">Save</button>`;
+    $('en').focus();
+  }
+  if (b.dataset.save) {
+    const name = $('en').value.trim().slice(0, 40), url = $('eu').value.trim();
+    if (name) try { await api.updateGame({ id: b.dataset.save, name, kind: $('ek').value, url: isHttps(url) ? url.slice(0, 200) : '' }); } catch (err) { alertMsg('gMsg', "Couldn't save."); }
+    await refresh({ games: 1 });
+  }
+});
+const alertMsg = (id, t) => { $(id).textContent = t; };
+
+$('prev').addEventListener('click', () => { const d = parseKey(day); d.setDate(d.getDate() - 1); day = dkey(d); render(); });
+$('next').addEventListener('click', () => { const d = parseKey(day); d.setDate(d.getDate() + 1); day = dkey(d); if (day > todayKey()) day = todayKey(); render(); });
+const shiftM = (n) => { const d = parseKey(month + '-01'); d.setMonth(d.getMonth() + n); month = dkey(d).slice(0, 7); render(); };
+$('mPrev').addEventListener('click', () => shiftM(-1));
+$('mNext').addEventListener('click', () => shiftM(1));
+$('mAll').addEventListener('click', () => { month = month === 'all' ? todayKey().slice(0, 7) : 'all'; render(); });
+
+$('fRaw').addEventListener('input', () => { forcedGame = null; $('fType').value = ''; $('fMsg').textContent = ''; renderReading(); });
+$('fType').addEventListener('input', renderReading);
+
+$('pPost').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (busy) return;
+  const { text, g, v } = reading(); if (!g) return;
+  const typed = $('fType').value.trim();
+  const val = typed ? parseTyped(g, typed) : v;
+  if (!Number.isFinite(val) || val < 0) return;
+  busy = true; $('fGo').disabled = true; $('fMsg').textContent = 'Saving…';
+  try {
+    await api.addScore({ game: g.id, date: todayKey(), score: val, raw: text.trim().slice(0, 600) });
+    $('fRaw').value = ''; $('fType').value = ''; forcedGame = null;
+    $('fMsg').textContent = `Locked in: ${g.name}, ${fmt(g, val)}.`;
+    day = todayKey(); sel = g.id;
+    await refresh({ scores: 1 });
+  } catch (err) {
+    $('fMsg').textContent = err.message === 'already' ? `You've already posted ${g.name} today.` : "Couldn't save. Check your connection and try again.";
+  }
+  busy = false; render();
+});
+
+$('emailStep').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('email').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
+  $('sMsg').textContent = 'Sending…';
+  try { await api.sendCode(email); pendingEmail = email; $('sMsg').textContent = ''; render(); $('code').focus(); }
+  catch (err) { $('sMsg').textContent = /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. Check the address and try again."; }
+});
+$('codeStep').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('sMsg').textContent = 'Checking…';
+  try { await api.verifyCode(pendingEmail, $('code').value.trim()); pendingEmail = ''; $('code').value = ''; $('sMsg').textContent = ''; }
+  catch (err) { $('sMsg').textContent = api.mode === 'demo' ? err.message : 'That code didn\'t work. Check it, or send a new one.'; }
+});
+$('resend').addEventListener('click', () => { pendingEmail = ''; $('sMsg').textContent = ''; render(); });
+
+$('builder').addEventListener('close', () => { draft = null; });
+$('bRandom').addEventListener('click', () => { draft.beaver = B.random(); drawBuilder(); });
+$('bCancel').addEventListener('click', () => $('builder').close());
+$('bForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('bName').value.trim().slice(0, 24);
+  if (!name) { $('bMsg').textContent = 'Give your beaver a name.'; return; }
+  $('bMsg').textContent = 'Saving…';
+  try { await api.saveProfile({ name, beaver: draft.beaver }); await refresh({ profiles: 1 }); $('builder').close(); }
+  catch (err) { $('bMsg').textContent = /name|duplicate|unique|23505/i.test(err.message + (err.code || '')) ? 'Another beaver already has that name.' : "Couldn't save your beaver. Try again."; }
+});
+
+$('addg').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('gName').value.trim().slice(0, 40), url = $('gUrl').value.trim();
+  if (!name) { $('gMsg').textContent = 'Give the game a name.'; return; }
+  if (games.some((g) => g.name.toLowerCase() === name.toLowerCase())) { $('gMsg').textContent = 'That game is already on the list.'; return; }
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'g' + Date.now();
+  try {
+    await api.addGame({ id, name, kind: 'points', url: isHttps(url) ? url.slice(0, 200) : '', sort: games.length });
+    $('gName').value = ''; $('gUrl').value = ''; $('gMsg').textContent = name + ' added.'; sel = id;
+    await refresh({ games: 1 });
+  } catch (err) { $('gMsg').textContent = "Couldn't add the game."; }
+});
+
+/* ---------- data ---------- */
+async function refresh(what) {
+  try {
+    const r = await api.load(what);
+    if (r.profiles) profiles = r.profiles;
+    if (r.games) games = r.games;
+    if (r.scores) scores = r.scores;
+    render();
+  } catch (err) { $('liveTx').textContent = "Couldn't load. Retrying…"; setTimeout(() => refresh(what), 5000); }
+}
+let lastToday = todayKey();
+setInterval(() => { const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t; render(); } }, 30000);
+
+if (api.mode === 'demo') $('demo').hidden = false;
+render();
+api.init(async (what) => {
+  if (what.startsWith('status:')) {
+    const ok = what === 'status:SUBSCRIBED';
+    $('live').classList.toggle('on', ok); $('liveTx').textContent = ok ? 'Live' : 'Reconnecting…';
+    return;
+  }
+  if (what === 'auth') {
+    me = api.userId();
+    await refresh({ profiles: 1 });
+    if (me && !myProfile()) openBuilder();
+    return;
+  }
+  await refresh({ [what]: 1 });
+}).then(async () => {
+  me = api.userId();
+  await refresh({ profiles: 1, games: 1, scores: 1 });
+  if (me && !myProfile()) openBuilder();
+});
+}
