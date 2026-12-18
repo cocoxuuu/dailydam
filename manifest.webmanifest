@@ -3,7 +3,7 @@
   "short_name": "Daily Dam",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#efe5d3",
+  "theme_color": "#efe5d3",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

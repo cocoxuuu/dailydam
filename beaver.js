@@ -2,7 +2,7 @@
 // beaverSVG(look, {view:'full'|'head', line:'#2342a8'})
 (function () {
   const LINE = '#0b1a8c';
-  const CREAM = '#ffffff';
+  const CREAM = '#f8f2e7';
   const GOLD = '#ffffff';
   const BLUSH = '#d9b08c';
 
