@@ -257,3 +257,20 @@ legend{font-weight:800;margin-bottom:6px}
 .gt b{font-size:15px}.gt small{color:var(--soft);font-size:12.5px}
 .gt .ok{font-size:12px;font-weight:700;color:var(--rust)}
 @media(max-width:640px){.gtop{flex-direction:column;align-items:flex-start;gap:8px}.gtrow{width:100%}}
+
+/* game logos */
+.logo-img{display:block;height:100%;width:auto;border-radius:10px;border:1.5px solid var(--line);background:#fff;object-fit:contain}
+.gt{padding:6px 18px 6px 6px;border-radius:18px;gap:12px}
+.gt .logo-img{height:52px;max-width:150px}
+.gcard .logo-img{height:72px;max-width:200px;border-radius:14px}
+@media(max-width:640px){.gt .logo-img{height:44px;max-width:120px}}
+
+.sun{position:absolute;right:5%;top:8%;width:44px;height:44px;border-radius:50%;background:var(--butter);border:2.5px solid var(--ink);z-index:1}
+@media(max-width:640px){
+ .gtrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow:visible}
+ .gt{flex-direction:column;align-items:stretch;gap:6px;padding:6px;border-radius:14px;text-align:center}
+ .gt .logo-img{width:100%;height:56px;max-width:none;object-fit:contain}
+ .gt small,.gt>span[aria-hidden]{display:none}
+ .gt b{font-size:13px}
+ .sun{width:32px;height:32px}
+}

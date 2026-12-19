@@ -21,6 +21,9 @@ const gById = (id) => games.find((g) => g.id === id);
 const sortedGames = () => [...games].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name));
 const nm = (id) => (id === me ? 'You' : profile(id)?.name || 'Former player');
 const head = (id) => B.svg(profile(id)?.beaver || {}, { view: 'head' });
+// Logos for the games we know; other games show their first letter.
+const LOGOS = { krillion: ['logos/krillion.png', '#cfe4f0'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'] };
+const gIcon = (g) => LOGOS[g.id] ? `<img class="logo-img" src="${LOGOS[g.id][0]}" style="background:${LOGOS[g.id][1]}" alt="${esc(g.name)} logo">` : `<span class="ic">${esc(g.name.charAt(0))}</span>`;
 const isTens = (g) => g && (g.id === 'daily-tens' || /daily\s*(tens|10s)/i.test(g.name));
 const fmt = (g, v) => {
   if (!g) return String(v);
@@ -211,7 +214,7 @@ function renderMonth() {
 
 function renderGames() {
   const admin = isAdmin();
-  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}"><span class="ic">${esc(g.name.charAt(0))}</span><b>${esc(g.name)}</b><span>${esc(KINDS[g.kind]?.word || '')}</span><div class="row">${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
+  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}">${gIcon(g)}<b>${esc(g.name)}</b><span>${esc(KINDS[g.kind]?.word || '')}</span><div class="row">${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
   $('addg').hidden = !me || !myProfile();
   $('gSignin').hidden = !!(me && myProfile());
   $('glist').hidden = !admin;
@@ -222,7 +225,7 @@ function renderGames() {
 function renderTopGames() {
   const done = new Set(me ? scores.filter((x) => x.uid === me && x.date === todayKey()).map((x) => x.game) : []);
   $('gtop').innerHTML = sortedGames().map((g) => {
-    const inner = `<span class="ic">${esc(g.name.charAt(0))}</span><span><b>${esc(g.name)}</b><br><small>${done.has(g.id) ? '<span class="ok">Posted ✓</span>' : esc(KINDS[g.kind]?.word || '')}</small></span>`;
+    const inner = `${gIcon(g)}<span><b>${esc(g.name)}</b><br><small>${done.has(g.id) ? '<span class="ok">Posted ✓</span>' : esc(KINDS[g.kind]?.word || '')}</small></span>`;
     return isHttps(g.url) ? `<a class="gt" href="${esc(g.url)}" target="_blank" rel="noopener">${inner}<span aria-hidden="true">↗</span></a>` : `<span class="gt">${inner}</span>`;
   }).join('') || '<p class="note">No games yet.</p>';
 }
