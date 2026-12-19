@@ -118,9 +118,9 @@
     }
     if (full) {
       s += `<path d="M74 208 c-14 0 -18 -12 -2 -12 h14 c6 0 6 12 -12 12 z M132 208 c14 0 18 -12 2 -12 h-14 c-6 0 -6 12 12 12 z" ${of(fur)}/>`;
-      s += `<path d="M14 210 H196 a12 12 0 0 1 0 24 H14 a12 12 0 0 1 0 -24 z" ${of('#cfa57c')}/><circle cx="196" cy="222" r="5" ${o}/><path d="M40 216 h40 M120 228 h44" ${o}/>`;
+      if (!opts.noLog) s += `<path d="M14 210 H196 a12 12 0 0 1 0 24 H14 a12 12 0 0 1 0 -24 z" ${of('#cfa57c')}/><circle cx="196" cy="222" r="5" ${o}/><path d="M40 216 h40 M120 228 h44" ${o}/>`;
     }
-    const vb = full ? '0 0 220 240' : '46 4 118 112';
+    const vb = !full ? '46 4 118 112' : opts.noLog ? '20 0 200 212' : '0 0 220 240';
     return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}</svg>`;
   }
 

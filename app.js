@@ -75,13 +75,13 @@ function reading() {
 /* ---------- rendering ---------- */
 function renderHeader() {
   const t = todayKey();
-  $('dayLabel').textContent = day === t ? 'Today' : parseKey(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  $('dayLabel').textContent = day === t ? 'Today' : parseKey(day).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   $('next').disabled = day >= t;
   const p = myProfile();
-  $('mascot').innerHTML = B.svg(p?.beaver || B.DEFAULT, { view: 'full' });
+  $('mascot').innerHTML = B.svg(p?.beaver || B.DEFAULT, { view: 'head' });
   $('acct').innerHTML = !me ? `<button class="ghost" data-act="signin">Sign in</button>`
     : p ? `<button class="mebtn" data-act="edit" title="Edit your beaver"><span class="hd">${head(me)}</span>${esc(p.name)}</button><button class="ghost" data-act="signout">Sign out</button>`
-    : `<button class="ghost" data-act="build">Make your beaver</button><button class="ghost" data-act="signout">Sign out</button>`;
+    : `<button class="ghost" data-act="build">Finish my beaver</button><button class="ghost" data-act="signout">Sign out</button>`;
   const list = sortedGames();
   if (sel && !gById(sel)) sel = null;
   if (!sel && list.length) sel = list[0].id;
@@ -89,8 +89,13 @@ function renderHeader() {
     const n = scores.filter((s) => s.game === g.id && s.date === day).length;
     return `<button role="tab" data-g="${esc(g.id)}" aria-selected="${g.id === sel}">${esc(g.name)}<small>${n}</small></button>`;
   }).join('');
+  const words = [...list.map((g) => g.name), 'one shot a day', 'who runs the dam?'];
+  const run = words.map((w) => `<span>${esc(w)}</span><i>✱</i>`).join('');
+  $('ribbon').innerHTML = run + run + run + run;
 }
 
+const LOGS = { 1: 4, 2: 3, 3: 2 };
+const EMPTY_BEAVER = { hold: 'none', face: 'sleepy', hat: 'none' };
 function renderBoard() {
   const g = gById(sel);
   if (!g) {
@@ -101,13 +106,14 @@ function renderBoard() {
   $('gTitle').textContent = g.name;
   $('gPlay').hidden = !isHttps(g.url); if (isHttps(g.url)) $('gPlay').href = g.url; $('gPlay').textContent = 'Play ' + g.name + ' ↗';
   $('gMeta').textContent = (rows.length ? rows.length + ' played · ' : '') + KINDS[g.kind].word.toLowerCase();
-  const slot = (r, cls, num) => r
-    ? `<div class="step ${cls}"><div class="who"><div class="av">${head(r.uid)}</div><b>${esc(nm(r.uid))}</b><span>${esc(fmt(g, r.score))}</span></div><div class="block">${r.rank}</div></div>`
-    : `<div class="step ${cls} empty"><div class="who"><b>Open spot</b></div><div class="block">${num}</div></div>`;
-  $('podium').innerHTML = slot(rows[1], 'p2', 2) + slot(rows[0], 'p1', 1) + slot(rows[2], 'p3', 3);
+  const logs = (n) => `<div class="logs">${'<div class="log"></div>'.repeat(n)}</div>`;
+  const slot = (r, place) => r
+    ? `<div class="slot"><div class="tagn"><span class="medal">${r.rank}</span><b>${esc(fmt(g, r.score))}</b><span>${esc(nm(r.uid))}</span></div><div class="bv">${B.svg(profile(r.uid)?.beaver || {}, { view: 'full', noLog: true })}</div>${logs(LOGS[place])}</div>`
+    : `<div class="slot empty"><div class="tagn"><span class="medal">${place}</span><b>open</b><span>&nbsp;</span></div><div class="bv">${B.svg(EMPTY_BEAVER, { view: 'full', noLog: true, ghost: true })}</div>${logs(LOGS[place])}</div>`;
+  $('podium').innerHTML = slot(rows[1], 2) + slot(rows[0], 1) + slot(rows[2], 3);
   $('rank').innerHTML = rows.map((r) => {
     const mine = r.uid === me, canDel = isAdmin() || (mine && day === todayKey() && Date.now() - r.at < 10 * 60e3);
-    return `<li class="${mine ? 'me' : ''}"><span class="n">${r.rank}</span><span class="nm"><span class="mini">${head(r.uid)}</span>${esc(nm(r.uid))}</span><span class="s">${esc(fmt(g, r.score))}</span>${r.raw ? `<pre>${esc(r.raw)}</pre>` : ''}${canDel ? `<button class="x" data-del="${esc(r.id)}">${mine && !isAdmin() ? 'Undo (first 10 minutes)' : 'Remove entry'}</button>` : ''}</li>`;
+    return `<li class="${mine ? 'me' : ''}"><span class="n">${r.rank}</span><span class="nm"><span class="mini">${head(r.uid)}</span><span class="nmx">${esc(nm(r.uid))}</span></span><span class="dots"></span><span class="s">${esc(fmt(g, r.score))}</span>${r.raw ? `<pre>${esc(r.raw)}</pre>` : ''}${canDel ? `<button class="x" data-del="${esc(r.id)}">${mine && !isAdmin() ? 'Undo (first 10 minutes)' : 'Remove entry'}</button>` : ''}</li>`;
   }).join('');
   $('rankNote').textContent = rows.length ? '' : day === todayKey() ? 'Nobody has posted yet today. First one sets the bar.' : 'Nobody played this one that day.';
 }
@@ -156,13 +162,15 @@ function renderWinners() {
   const list = sortedGames();
   $('wins').innerHTML = list.length ? list.map((g) => {
     const rows = ranked(g.id, day).filter((r) => r.rank === 1);
-    return `<div class="win"><small>${esc(g.name)}</small>${rows.length ? `<div class="wrow"><span class="hd">${head(rows[0].uid)}</span><div><b>${esc(rows.map((r) => nm(r.uid)).join(' & '))}</b><span>${esc(fmt(g, rows[0].score))}</span></div></div>` : '<p class="none">No scores yet</p>'}</div>`;
+    return rows.length
+      ? `<div class="win"><span class="hd">${head(rows[0].uid)}</span><div><small>${esc(g.name)}</small><b>${esc(rows.map((r) => nm(r.uid)).join(' & '))}</b><span>${esc(fmt(g, rows[0].score))}</span></div></div>`
+      : `<div class="win none"><div><small>${esc(g.name)}</small><span>No scores yet</span></div></div>`;
   }).join('') : '<p class="note">No games yet.</p>';
 }
 
 function renderMonth() {
   const all = month === 'all', cur = todayKey().slice(0, 7);
-  $('mTitle').textContent = all ? 'All-time leaderboard' : (month === cur ? 'This month · ' : '') + parseKey(month + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('mTitle').textContent = all ? 'All-time leaderboard' : (month === cur ? 'This month: ' : '') + parseKey(month + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('mAll').setAttribute('aria-pressed', all); $('mAll').textContent = all ? 'Back to months' : 'All time';
   $('mPrev').disabled = all; $('mNext').disabled = all || month >= cur;
   const inM = scores.filter((x) => all || x.date.startsWith(month));
@@ -171,18 +179,20 @@ function renderMonth() {
   const days = [...new Set(inM.map((x) => x.date))];
   for (const g of games) for (const d of days) for (const r of ranked(g.id, d)) if (r.rank === 1) w[r.uid] = (w[r.uid] || 0) + 1;
   const rows = Object.keys(pl).map((id) => [id, w[id] || 0]).sort((a, b) => b[1] - a[1] || pl[b[0]] - pl[a[0]]);
-  const max = rows[0]?.[1] || 1;
-  $('bars').innerHTML = rows.length ? rows.map(([id, n]) => `<div class="bar"><span class="nm"><span class="mini">${head(id)}</span><span>${esc(nm(id))}<small>${pl[id]} played</small></span></span><div class="tr"><div class="fl" style="width:${n ? Math.max(4, (n / max) * 100) : 0}%"></div></div><b>${n} ${n == 1 ? 'win' : 'wins'}</b></div>`).join('')
+  const PL = ['Top beaver', 'Second', 'Third'];
+  const card = ([id, n], i) => `<div class="mcard"><small>${PL[i]}</small><div class="bvm">${B.svg(profile(id)?.beaver || {}, { view: 'full' })}</div><b>${esc(nm(id))}</b><span class="w">${n} ${n == 1 ? 'win' : 'wins'}</span><span class="p">${pl[id]} played</span></div>`;
+  $('bars').innerHTML = rows.length
+    ? rows.slice(0, 3).map(card).join('') + (rows.length > 3 ? `<div class="mrest">${rows.slice(3).map(([id, n], i) => `<div><span class="n">${i + 4}</span><span class="mini">${head(id)}</span><span class="nm">${esc(nm(id))}</span><span>${n} ${n == 1 ? 'win' : 'wins'} · ${pl[id]} played</span></div>`).join('')}</div>` : '')
     : `<p class="note">${all || month === cur ? 'Wins show up here once people start posting.' : 'Nobody played that month.'}</p>`;
 }
 
 function renderGames() {
   const admin = isAdmin();
-  $('glist').innerHTML = sortedGames().map((g) => `<div class="grow" data-row="${esc(g.id)}"><b>${esc(g.name)}</b>${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}<span>${esc(KINDS[g.kind]?.word || '')}</span>${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div>`).join('') || '<p class="note">No games yet.</p>';
+  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}"><span class="ic">${esc(g.name.charAt(0))}</span><b>${esc(g.name)}</b><span>${esc(KINDS[g.kind]?.word || '')}</span><div class="row">${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
   $('addg').hidden = !me || !myProfile();
   $('gSignin').hidden = !!(me && myProfile());
   $('players').hidden = !admin;
-  if (admin) $('plist').innerHTML = profiles.filter((p) => p.id !== me).map((p) => `<div class="grow"><span class="mini">${head(p.id)}</span><b>${esc(p.name)}</b><button data-kick="${esc(p.id)}">Remove player</button></div>`).join('') || '<p class="note">No other players yet.</p>';
+  if (admin) $('plist').innerHTML = profiles.filter((p) => p.id !== me).map((p) => `<div class="gcard"><span class="mini">${head(p.id)}</span><b>${esc(p.name)}</b><button data-kick="${esc(p.id)}">Remove player</button></div>`).join('') || '<p class="note">No other players yet.</p>';
 }
 
 function render() { renderHeader(); renderBoard(); renderPanel(); renderWinners(); renderMonth(); renderGames(); }
@@ -271,7 +281,7 @@ document.addEventListener('click', async (e) => {
     try { await api.deletePlayer(b.dataset.kick); await refresh({ profiles: 1, scores: 1 }); } catch (err) { alertMsg('gMsg', "Couldn't remove that player."); }
   }
   if (b.dataset.edit) {
-    const g = gById(b.dataset.edit), row = b.closest('.grow');
+    const g = gById(b.dataset.edit), row = b.closest('.gcard');
     row.innerHTML = `<input id="en" value="${esc(g.name)}" aria-label="Game name"><select id="ek" aria-label="Ranking">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${g.kind === k ? ' selected' : ''}>${v.word}</option>`).join('')}</select><input id="eu" value="${esc(g.url || '')}" placeholder="https://" aria-label="Link"><button data-save="${esc(g.id)}">Save</button>`;
     $('en').focus();
   }

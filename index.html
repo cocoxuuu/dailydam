@@ -4,120 +4,138 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daily Dam</title>
-<meta name="claude:search" content="Daily Dam is a daily game leaderboard website for friends. People sign in with email, design a beaver avatar with fur, sweater, hat and face options, paste their daily game results, and see a live podium, daily winners and monthly leaderboards. Hand-drawn navy on beige style with brown beavers.">
+<meta name="claude:search" content="Daily Dam is a daily game club website for friends. People sign in with email, design a beaver avatar, paste their daily game results, and watch today's top beavers stand on a log-dam podium, with daily winners and monthly leaderboards. Artsy retro look: rust-brown frame, cream paper, pale blue stripes, serif headlines and hand-drawn beavers, laid out for a laptop.">
 <meta name="description" content="Daily Dam: post your daily game results, design your own beaver, and see who runs the dam today.">
-<meta name="theme-color" content="#0b1a8c">
+<meta name="theme-color" content="#f2c9c0">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Instrument+Serif:ital@0;1&family=Caveat:wght@500;700&family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<p class="demo" id="demo" hidden>Demo mode: everything is saved only in this browser, with sample beavers. Connect Supabase in config.js to go live. <button data-act="demo-reset">Reset demo</button></p>
+<div class="frame">
+<p class="demo" id="demo" hidden>Demo mode: saved only in this browser, with sample beavers. <button data-act="demo-reset">Reset demo</button></p>
 
-<header class="band">
- <div class="wrap">
-  <div class="top">
-   <div class="title">
-    <div class="mascot" id="mascot"></div>
-    <div class="words">
-     <h1>Daily<br>Dam</h1>
-     <p class="sub">Our daily games, one shot each. Paste your result and see who runs the dam today.</p>
-    </div>
-   </div>
-   <div class="right">
-    <div class="acct" id="acct"></div>
-    <div class="day">
-     <button id="prev" aria-label="Previous day">‹</button>
-     <strong id="dayLabel">Today</strong>
-     <button id="next" aria-label="Next day">›</button>
-    </div>
-    <div class="live" id="live"><i></i><span id="liveTx">Connecting…</span></div>
-   </div>
+<nav class="nav">
+ <div class="nl"><a href="#board">(today)</a><a href="#month">(this month)</a><a href="#games">(games)</a></div>
+ <a class="logo" href="#top" id="top"><span class="lhead" id="mascot"></span><span>daily dam</span></a>
+ <div class="nr" id="acct"></div>
+</nav>
+
+<section class="hero" id="board">
+ <div class="scene">
+  <div class="shead">
+   <div class="tabs" id="tabs" role="tablist"></div>
+   <a id="gPlay" class="play" hidden>Play</a>
   </div>
-  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="stage-art">
+   <svg class="sky" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 250 C120 205 220 230 330 212 C450 192 560 230 800 196 L800 400 L0 400Z" fill="var(--hill)"/>
+    <path d="M0 250 C120 205 220 230 330 212 C450 192 560 230 800 196" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="690" cy="86" r="34" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+    <path d="M690 34v-14M690 152v-14M638 86h-14M756 86h-14M653 49l-9-9M736 132l-9-9M653 123l-9 9M736 40l-9 9" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M60 120 q14 -12 28 0 q14 -12 28 0 M150 80 q10 -9 20 0 q10 -9 20 0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+   </svg>
+   <div class="reeds l" aria-hidden="true"></div><div class="reeds r" aria-hidden="true"></div>
+   <div class="podium" id="podium"></div>
+   <svg class="water" viewBox="0 0 800 90" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 18 Q25 6 50 18 T100 18 T150 18 T200 18 T250 18 T300 18 T350 18 T400 18 T450 18 T500 18 T550 18 T600 18 T650 18 T700 18 T750 18 T800 18 V90 H0Z" fill="var(--stripe)" stroke="var(--ink)" stroke-width="2.5"/>
+    <path d="M60 50 q15 -8 30 0 M240 64 q15 -8 30 0 M430 46 q15 -8 30 0 M610 62 q15 -8 30 0 M720 40 q15 -8 30 0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+   </svg>
+  </div>
+  <p class="cap"><b id="gTitle">Loading the board…</b> <span id="gMeta"></span></p>
  </div>
-</header>
 
-<main>
- <section class="band">
-  <div class="wrap stage">
-   <div>
-    <div class="ghead"><h2 id="gTitle">Loading the board…</h2><a id="gPlay" class="play" hidden>Play</a></div>
-    <p class="note" id="gMeta"></p>
-    <div class="podium" id="podium"></div>
-    <div class="floor"></div>
-    <ol class="rank" id="rank"></ol>
-    <p class="note" id="rankNote"></p>
+ <div class="side">
+  <div class="sticker" aria-hidden="true">
+   <svg viewBox="0 0 120 120"><defs><path id="ring" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
+    <circle cx="60" cy="60" r="57" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/>
+    <text font-size="12.5" font-weight="700" fill="var(--ink)" letter-spacing="1.5"><textPath href="#ring">ONE SHOT A DAY ✱ ONE SHOT A DAY ✱ </textPath></text>
+    <text x="60" y="71" text-anchor="middle" font-family="Bagel Fat One" font-size="30" fill="var(--rust)">dd</text></svg>
+  </div>
+  <p class="script">a daily game club</p>
+  <div class="dayrow">
+   <button id="prev" aria-label="Previous day">‹</button>
+   <h1 id="dayLabel">Today</h1>
+   <button id="next" aria-label="Next day">›</button>
+  </div>
+  <p class="lead">Play your games, paste your result, and see who runs the dam today. One shot per game, per day.</p>
+  <div class="live" id="live"><i></i><span id="liveTx">Connecting…</span></div>
+
+  <div class="callout">
+   <svg class="scribble" viewBox="0 0 120 90" aria-hidden="true"><path d="M8 10 C40 4 60 30 40 44 C24 56 14 30 40 26 C70 22 88 54 108 76 M96 74 l13 3 -2 -13" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <div id="pSignin" hidden>
+    <p class="tag">Before you scroll any further</p>
+    <h2>Join the dam</h2>
+    <p class="pnote">Make your own beaver and start posting your daily scores. Takes a minute.</p>
+    <button class="pill" data-act="signin">Sign up or sign in</button>
    </div>
-
-   <aside class="panel">
-    <div id="pSignin" hidden>
-     <h2>Join the dam</h2>
-     <p class="pnote">Make your own beaver and start posting your daily scores. Takes a minute.</p>
-     <button class="go" data-act="signin">Sign up or sign in</button>
-    </div>
-
-    <div id="pBuild" hidden>
-     <h2>Almost there</h2>
-     <p class="pnote">Your beaver isn't finished yet.</p>
-     <button class="go" data-act="build">Finish my beaver</button>
-    </div>
-
-    <form id="pPost" hidden>
-     <h2>Post today's result</h2>
-     <label for="fRaw">Paste your result</label>
-     <textarea id="fRaw" placeholder="Tap Share in the game, then paste here"></textarea>
-     <div class="read" id="fRead" aria-live="polite"></div>
-     <div class="pick" id="fPick" hidden></div>
-     <div id="fTypeRow" hidden><label for="fType" class="sr">Score</label><input id="fType" inputmode="decimal" autocomplete="off" placeholder="Your score"></div>
-     <button class="go" id="fGo" type="submit" disabled>Lock it in</button>
-     <p class="msg" id="fMsg" role="status"></p>
-     <h3>Your day</h3>
-     <ul class="today" id="todayList"></ul>
-    </form>
-   </aside>
-  </div>
- </section>
-
- <section class="band alt">
-  <div class="wrap">
-   <h2 id="winTitle">Today's winners</h2>
-   <div class="wins" id="wins"></div>
-  </div>
- </section>
-
- <section class="band">
-  <div class="wrap">
-   <div class="ghead"><h2 id="mTitle">This month</h2>
-    <div class="mnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mAll" class="pill">All time</button><button id="mNext" aria-label="Next month">›</button></div></div>
-   <p class="note">One win for topping a game on a day. Ties share the win. A new board starts on the 1st.</p>
-   <div class="bars" id="bars"></div>
-  </div>
- </section>
-
- <section class="band alt">
-  <div class="wrap">
-   <h2>Games</h2>
-   <div class="glist" id="glist"></div>
-   <p class="pnote" id="gSignin">Sign in to add a game.</p>
-   <form class="addg" id="addg" hidden>
-    <div><label for="gName">Game name</label><input id="gName" placeholder="e.g. Krillion" autocomplete="off"></div>
-    <div><label for="gUrl">Link</label><input id="gUrl" type="url" placeholder="https://" autocomplete="off"></div>
-    <button type="submit">Add game</button>
+   <div id="pBuild" hidden>
+    <p class="tag">Almost there</p>
+    <h2>Finish your beaver</h2>
+    <button class="pill" data-act="build">Finish my beaver</button>
+   </div>
+   <form id="pPost" hidden>
+    <p class="tag">Post today's result</p>
+    <label for="fRaw" class="sr">Paste your result</label>
+    <textarea id="fRaw" placeholder="Tap Share in the game, then paste here"></textarea>
+    <div class="read" id="fRead" aria-live="polite"></div>
+    <div class="pick" id="fPick" hidden></div>
+    <div id="fTypeRow" hidden><label for="fType" class="sr">Score</label><input id="fType" inputmode="decimal" autocomplete="off" placeholder="Your score"></div>
+    <div class="prow"><button class="pill" id="fGo" type="submit" disabled>Lock it in</button><p class="msg" id="fMsg" role="status"></p></div>
+    <ul class="today" id="todayList"></ul>
    </form>
-   <p class="msg" id="gMsg" role="status"></p>
-   <div id="players" hidden>
-    <h2 class="sp">Players</h2>
-    <p class="pnote">Only you see this, as an admin.</p>
-    <div class="glist" id="plist"></div>
-   </div>
   </div>
- </section>
-</main>
-<footer class="band"><div class="wrap">Days follow each player's own clock. Scores save the moment you lock them in, and everyone sees them live.</div></footer>
+ </div>
+</section>
+
+<div class="ribbon" aria-hidden="true"><div class="rtrack" id="ribbon"></div></div>
+
+<section class="sec two">
+ <div>
+  <h2 class="h2">The full board</h2>
+  <ol class="rank" id="rank"></ol>
+  <p class="note" id="rankNote"></p>
+ </div>
+ <div>
+  <h2 class="h2" id="winTitle">Today's winners</h2>
+  <div class="wins" id="wins"></div>
+ </div>
+</section>
+
+<section class="sec">
+ <div class="month" id="month">
+  <div class="mhead"><h2 class="h2" id="mTitle">This month</h2>
+   <div class="mnav"><button id="mPrev" aria-label="Previous month">‹</button><button id="mAll" class="chip">All time</button><button id="mNext" aria-label="Next month">›</button></div></div>
+  <p class="note">One win for topping a game on a day. Ties share the win. A new board starts on the 1st.</p>
+  <div class="bars" id="bars"></div>
+ </div>
+</section>
+
+<section class="sec" id="games">
+ <h2 class="h2 center">The games</h2>
+ <div class="glist" id="glist"></div>
+ <p class="note center" id="gSignin">Sign in to add a game.</p>
+ <form class="addg" id="addg" hidden>
+  <div><label for="gName">Game name</label><input id="gName" placeholder="e.g. Krillion" autocomplete="off"></div>
+  <div><label for="gUrl">Link</label><input id="gUrl" type="url" placeholder="https://" autocomplete="off"></div>
+  <button type="submit" class="pill">Add game</button>
+ </form>
+ <p class="msg center" id="gMsg" role="status"></p>
+ <div id="players" hidden>
+  <h2 class="h2 center sp">Players</h2>
+  <p class="note center">Only you see this, as an admin.</p>
+  <div class="glist plist" id="plist"></div>
+ </div>
+</section>
+
+<footer class="foot">
+ <p class="big">daily dam<span>✱</span></p>
+ <p class="note">Days follow each player's own clock. Scores save the moment you lock them in, and everyone sees them live.</p>
+</footer>
+</div>
 
 <dialog id="onb" aria-labelledby="oTitle">
  <div class="onb">
