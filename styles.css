@@ -261,9 +261,9 @@ legend{font-weight:800;margin-bottom:6px}
 /* game logos */
 .logo-img{display:block;height:100%;width:auto;border-radius:10px;border:1.5px solid var(--line);background:#fff;object-fit:contain}
 .gt{padding:6px 18px 6px 6px;border-radius:18px;gap:12px}
-.gt .logo-img{height:52px;max-width:150px}
-.gcard .logo-img{height:72px;max-width:200px;border-radius:14px}
-@media(max-width:640px){.gt .logo-img{height:44px;max-width:120px}}
+.gt .logo-img{width:78px;height:52px}
+.gcard .logo-img{width:108px;height:72px;border-radius:14px}
+
 
 .sun{position:absolute;right:5%;top:8%;width:44px;height:44px;border-radius:50%;background:var(--butter);border:2.5px solid var(--ink);z-index:1}
 @media(max-width:640px){
