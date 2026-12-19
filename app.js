@@ -21,8 +21,10 @@ const gById = (id) => games.find((g) => g.id === id);
 const sortedGames = () => [...games].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name));
 const nm = (id) => (id === me ? 'You' : profile(id)?.name || 'Former player');
 const head = (id) => B.svg(profile(id)?.beaver || {}, { view: 'head' });
+const isTens = (g) => g && (g.id === 'daily-tens' || /daily\s*(tens|10s)/i.test(g.name));
 const fmt = (g, v) => {
   if (!g) return String(v);
+  if (isTens(g)) return v + ' correct';
   if (g.kind === 'time') return Math.floor(v / 60) + ':' + pad(Math.round(v % 60));
   if (g.kind === 'tries') return v + (v == 1 ? ' guess' : ' guesses');
   return Number(v).toLocaleString();
@@ -51,8 +53,8 @@ function detectGame(text) {
   const hits = games.map((g) => ({ g, len: Math.max(0, ...aliases(g).filter((x) => f.includes(x)).map((x) => x.length)) })).filter((h) => h.len);
   return hits.sort((a, b) => b.len - a.len)[0]?.g || null;
 }
-const GOOD = /✅|🟩|✔️|✔|☑️|💚/gu;
-const MARK = /✅|❌|🟩|🟥|🟨|🟧|🟦|🟪|🟫|⬛|⬜|✔️|✔|☑️|✖️|💚|🔴|🟢|🟡/gu;
+const GOOD = /🏆|✅|🟩|✔️|✔|☑️|💚/gu;
+const MARK = /🏆|✅|❌|❎|✖|🟩|🟥|🟨|🟧|🟦|🟪|🟫|⬛|⬜|✔️|✔|☑️|✖️|💚|🔴|🟢|🟡/gu;
 function readScore(g, text) {
   let t = ' ' + text.replace(/https?:\/\/\S+/g, ' ').replace(/\b[\w-]+\.(?:com|io|movie|org|net|app|games?)\b\S*/gi, ' ')
     .replace(/(?:#|no\.?|puzzle|day)\s*\d[\d,]*/gi, ' ')
@@ -60,6 +62,8 @@ function readScore(g, text) {
   for (const x of games) t = t.split(new RegExp(x.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')).join(' ');
   t = t.replace(/daily\s*(?:10s|tens)/gi, ' ').replace(/(\d)[,\u202f](\d{3})(?!\d)/g, '$1$2');
   const hi = KINDS[g.kind]?.hi !== false;
+  // Daily Tens: every 🏆 is one right answer, every ❌ a miss.
+  if (isTens(g) && /🏆/u.test(t)) return (t.match(/🏆/gu) || []).length;
   if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
   // "3/10" or "X/10"
   const fr = t.match(/(?:^|[^\d])(\d+|X)\s*\/\s*(\d+)(?!\d)/i);
@@ -397,7 +401,8 @@ async function refresh(what) {
   try {
     const r = await api.load(what);
     if (r.profiles) profiles = r.profiles;
-    if (r.games) games = r.games;
+    // Daily Tens is always "most right wins", even if the database still says otherwise.
+    if (r.games) games = r.games.map((g) => (isTens(g) ? { ...g, kind: 'points' } : g));
     if (r.scores) scores = r.scores;
     render();
   } catch (err) { $('liveTx').textContent = "Couldn't load. Retrying…"; setTimeout(() => refresh(what), 5000); }
