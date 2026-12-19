@@ -144,15 +144,15 @@
 
   <section data-step="1">
    <div class="ohero"><div class="obeav" id="o1Beaver"></div>
-    <div><h2 id="oTitle">Welcome to the dam</h2><p class="lede">Sign in with your email. No password: we'll send you a 6-digit code. You'll stay signed in on this device.</p>
+    <div><h2 id="oTitle">Welcome to the dam</h2><p class="lede">Sign in with your email. No password: we'll email you a sign-in link. You'll stay signed in on this device.</p>
      <form id="emailStep">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-      <button class="save wide" type="submit">Send my code</button>
+      <button class="save wide" type="submit">Email me a link</button>
      </form>
      <form id="codeStep" hidden>
-      <p class="lede">We sent a code to <b id="codeTo"></b>. Type it here, or tap the link in the email.</p>
-      <label for="code">6-digit code</label>
+      <p class="lede">We sent an email to <b id="codeTo"></b>. Open it on this device and tap the sign-in link. Check spam if it's not there in a minute.</p>
+      <label for="code">Got a code in the email instead? Type it here</label>
       <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email">
       <button class="save wide" type="submit">Sign in</button>
       <button class="link" type="button" id="resend">Use a different email</button>
