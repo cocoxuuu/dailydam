@@ -282,7 +282,7 @@ function openOnb(start) {
   if (!draft) draft = { name: p?.name || '', custom: !!p, beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
   $('bName').value = draft.name; $('bMsg').textContent = '';
   $('bSave').textContent = editing ? 'Save my beaver' : 'Enter the dam';
-  $('chgPw').hidden = !editing;
+  $('acctBox').hidden = !editing; $('acctEmail').textContent = api.email() || 'your account';
   if (!$('onb').open) $('onb').showModal();
   goStep(start);
 }

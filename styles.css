@@ -275,3 +275,4 @@ legend{font-weight:800;margin-bottom:6px}
  .sun{width:32px;height:32px}
 }
 @media(max-width:640px){.logo{font-size:26px;white-space:nowrap;gap:6px}.nr .ghost,.nr .pill{padding:0 12px;min-height:38px;font-size:14px}}
+.acctbox{display:flex;flex-direction:column;gap:2px;margin:10px 0;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;font-size:14px}
