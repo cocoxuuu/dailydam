@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Instrument+Serif:ital@0;1&family=Caveat:wght@500;700&family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Fraunces:opsz,wght,SOFT@9..144,400..600,100&family=Caveat:wght@500;700&family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -19,10 +19,15 @@
 <p class="demo" id="demo" hidden>Demo mode: saved only in this browser, with sample beavers. <button data-act="demo-reset">Reset demo</button></p>
 
 <nav class="nav">
- <div class="nl"><a href="#board">(today)</a><a href="#month">(this month)</a><a href="#games">(games)</a></div>
+ <div class="nl"><a href="#board">(today)</a><a href="#month">(this month)</a><a href="#games">(add a game)</a></div>
  <a class="logo" href="#top" id="top"><span class="lhead" id="mascot"></span><span>daily dam</span></a>
  <div class="nr" id="acct"></div>
 </nav>
+
+<section class="gtop" id="top-games" aria-labelledby="gtopT">
+ <h2 id="gtopT" class="gtl">Today's games</h2>
+ <div class="gtrow" id="gtop"></div>
+</section>
 
 <section class="hero" id="board">
  <div class="scene">
@@ -34,9 +39,7 @@
    <svg class="sky" viewBox="0 0 800 400" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 250 C120 205 220 230 330 212 C450 192 560 230 800 196 L800 400 L0 400Z" fill="var(--hill)"/>
     <path d="M0 250 C120 205 220 230 330 212 C450 192 560 230 800 196" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
-    <circle cx="690" cy="86" r="34" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
-    <path d="M690 34v-14M690 152v-14M638 86h-14M756 86h-14M653 49l-9-9M736 132l-9-9M653 123l-9 9M736 40l-9 9" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M60 120 q14 -12 28 0 q14 -12 28 0 M150 80 q10 -9 20 0 q10 -9 20 0" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="748" cy="58" r="22" fill="var(--butter)" stroke="var(--ink)" stroke-width="2.5"/>
    </svg>
    <div class="reeds l" aria-hidden="true"></div><div class="reeds r" aria-hidden="true"></div>
    <div class="podium" id="podium"></div>
@@ -49,12 +52,6 @@
  </div>
 
  <div class="side">
-  <div class="sticker" aria-hidden="true">
-   <svg viewBox="0 0 120 120"><defs><path id="ring" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs>
-    <circle cx="60" cy="60" r="57" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/>
-    <text font-size="12.5" font-weight="700" fill="var(--ink)" letter-spacing="1.5"><textPath href="#ring">ONE SHOT A DAY ✱ ONE SHOT A DAY ✱ </textPath></text>
-    <text x="60" y="71" text-anchor="middle" font-family="Bagel Fat One" font-size="30" fill="var(--rust)">dd</text></svg>
-  </div>
   <p class="script">a daily game club</p>
   <div class="dayrow">
    <button id="prev" aria-label="Previous day">‹</button>
@@ -115,7 +112,8 @@
 </section>
 
 <section class="sec" id="games">
- <h2 class="h2 center">The games</h2>
+ <h2 class="h2 center">Add a game</h2>
+ <p class="note center">Just a name and a link. Everyone sees it right away.</p>
  <div class="glist" id="glist"></div>
  <p class="note center" id="gSignin">Sign in to add a game.</p>
  <form class="addg" id="addg" hidden>

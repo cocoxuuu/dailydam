@@ -191,11 +191,20 @@ function renderGames() {
   $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}"><span class="ic">${esc(g.name.charAt(0))}</span><b>${esc(g.name)}</b><span>${esc(KINDS[g.kind]?.word || '')}</span><div class="row">${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
   $('addg').hidden = !me || !myProfile();
   $('gSignin').hidden = !!(me && myProfile());
+  $('glist').hidden = !admin;
   $('players').hidden = !admin;
   if (admin) $('plist').innerHTML = profiles.filter((p) => p.id !== me).map((p) => `<div class="gcard"><span class="mini">${head(p.id)}</span><b>${esc(p.name)}</b><button data-kick="${esc(p.id)}">Remove player</button></div>`).join('') || '<p class="note">No other players yet.</p>';
 }
 
-function render() { renderHeader(); renderBoard(); renderPanel(); renderWinners(); renderMonth(); renderGames(); }
+function renderTopGames() {
+  const done = new Set(me ? scores.filter((x) => x.uid === me && x.date === todayKey()).map((x) => x.game) : []);
+  $('gtop').innerHTML = sortedGames().map((g) => {
+    const inner = `<span class="ic">${esc(g.name.charAt(0))}</span><span><b>${esc(g.name)}</b><br><small>${done.has(g.id) ? '<span class="ok">Posted ✓</span>' : esc(KINDS[g.kind]?.word || '')}</small></span>`;
+    return isHttps(g.url) ? `<a class="gt" href="${esc(g.url)}" target="_blank" rel="noopener">${inner}<span aria-hidden="true">↗</span></a>` : `<span class="gt">${inner}</span>`;
+  }).join('') || '<p class="note">No games yet.</p>';
+}
+
+function render() { renderHeader(); renderTopGames(); renderBoard(); renderPanel(); renderWinners(); renderMonth(); renderGames(); }
 
 /* ---------- sign-up: sign in → girl or boy → dress up → name ---------- */
 let draft = null, step = 1, editing = false;
