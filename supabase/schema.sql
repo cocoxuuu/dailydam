@@ -120,7 +120,7 @@ end $$;
 insert into public.games (id, name, kind, url, sort) values
   ('krillion', 'Krillion', 'points', 'https://krillion.io/', 0),
   ('spotle', 'Spotle', 'tries', 'https://spotle.movie/', 1),
-  ('daily-tens', 'Daily Tens', 'tries', 'https://dailytens.com/', 2)
+  ('daily-tens', 'Daily Tens', 'points', 'https://dailytens.com/', 2)
 on conflict (id) do nothing;
 
 -- Quick check: should show games 3, rules 11, live_tables 3.

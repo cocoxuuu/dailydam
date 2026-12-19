@@ -6,7 +6,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const todayKey = () => dkey(new Date());
-const KINDS = { points: { hi: true, word: 'Highest number wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
+const KINDS = { points: { hi: true, word: 'Highest score wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
 const isHttps = (u) => /^https:\/\//.test(u || '');
 
 let games = [], scores = [], profiles = [];
@@ -39,26 +39,45 @@ function ranked(gid, dk) {
 }
 
 /* ---------- reading a pasted result ---------- */
-function detectGame(text) {
-  const lo = text.toLowerCase(), flat = lo.replace(/[^a-z0-9]/g, '');
-  const hits = games.filter((g) => {
-    const n = g.name.toLowerCase();
-    let host = '';
-    try { host = isHttps(g.url) ? new URL(g.url).hostname.replace(/^www\./, '').split('.')[0] : ''; } catch (e) {}
-    return lo.includes(n) || flat.includes(n.replace(/[^a-z0-9]/g, '')) || (host.length > 3 && flat.includes(host));
-  });
-  return hits.length === 1 ? hits[0] : hits.sort((a, b) => b.name.length - a.name.length)[0] || null;
+const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+// Names a game might go by in a pasted result: its name, its site, and "10s" for "tens".
+function aliases(g) {
+  const n = flat(g.name), out = new Set([n, n.replace(/tens/g, '10s'), n.replace(/10s/g, 'tens')]);
+  try { if (isHttps(g.url)) out.add(flat(new URL(g.url).hostname.replace(/^www\./, '').split('.')[0])); } catch (e) {}
+  return [...out].filter((x) => x.length > 3);
 }
+function detectGame(text) {
+  const f = flat(text);
+  const hits = games.map((g) => ({ g, len: Math.max(0, ...aliases(g).filter((x) => f.includes(x)).map((x) => x.length)) })).filter((h) => h.len);
+  return hits.sort((a, b) => b.len - a.len)[0]?.g || null;
+}
+const GOOD = /✅|🟩|✔️|✔|☑️|💚/gu;
+const MARK = /✅|❌|🟩|🟥|🟨|🟧|🟦|🟪|🟫|⬛|⬜|✔️|✔|☑️|✖️|💚|🔴|🟢|🟡/gu;
 function readScore(g, text) {
-  let t = ' ' + text.replace(/https?:\/\/\S+/g, ' ').replace(/#\s*\d[\d,]*/g, ' ')
+  let t = ' ' + text.replace(/https?:\/\/\S+/g, ' ').replace(/\b[\w-]+\.(?:com|io|movie|org|net|app|games?)\b\S*/gi, ' ')
+    .replace(/(?:#|no\.?|puzzle|day)\s*\d[\d,]*/gi, ' ')
     .replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ') + ' ';
-  for (const x of games) t = t.split(x.name).join(' ');
+  for (const x of games) t = t.split(new RegExp(x.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')).join(' ');
+  t = t.replace(/daily\s*(?:10s|tens)/gi, ' ').replace(/(\d)[,\u202f](\d{3})(?!\d)/g, '$1$2');
+  const hi = KINDS[g.kind]?.hi !== false;
   if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
-  const f = t.match(/\b(\d+|X)\s*\/\s*(\d+)\b/i);
-  if (f) return /x/i.test(f[1]) ? +f[2] + 1 : +f[1];
+  // "3/10" or "X/10"
+  const fr = t.match(/(?:^|[^\d])(\d+|X)\s*\/\s*(\d+)(?!\d)/i);
+  if (fr) return /x/i.test(fr[1]) ? (hi ? 0 : +fr[2] + 1) : +fr[1];
+  // "3 guesses", "7 correct", "got 7", "score: 7"
+  const w = hi ? t.match(/(\d+)\s*(?:correct|right|points?|pts)\b|(?:got|score[d:]?|scored)\s*:?\s*(\d+)/i)
+               : t.match(/(\d+)\s*(?:guess(?:es)?|tries|try|attempts?)\b|(?:in|took)\s*(\d+)\b/i);
+  if (w) return +(w[1] || w[2]);
+  // Emoji grid
+  const marks = t.match(MARK) || [];
+  if (marks.length) {
+    if (hi) return (t.match(GOOD) || []).length;
+    const rows = t.split('\n').filter((l) => (l.match(MARK) || []).length);
+    return rows.length > 1 ? rows.length : marks.length;
+  }
   const n = (t.replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((v) => !(v >= 2020 && v <= 2035));
   if (!n.length) return null;
-  return g.kind === 'points' ? Math.max(...n) : n[0];
+  return hi ? Math.max(...n) : n[0];
 }
 function parseTyped(g, t) {
   t = String(t).trim(); if (!t) return NaN;

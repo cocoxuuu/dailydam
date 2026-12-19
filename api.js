@@ -80,7 +80,7 @@
   }
 
   function demoApi() {
-    const KEY = 'daily-dam-demo-v2';
+    const KEY = 'daily-dam-demo-v3';
     const pad = (n) => String(n).padStart(2, '0');
     const dk = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
@@ -95,13 +95,13 @@
       const games = [
         { id: 'krillion', name: 'Krillion', kind: 'points', url: 'https://krillion.io/', sort: 0 },
         { id: 'spotle', name: 'Spotle', kind: 'tries', url: 'https://spotle.movie/', sort: 1 },
-        { id: 'daily-tens', name: 'Daily Tens', kind: 'tries', url: 'https://dailytens.com/', sort: 2 },
+        { id: 'daily-tens', name: 'Daily Tens', kind: 'points', url: 'https://dailytens.com/', sort: 2 },
       ];
       const scores = [];
       let n = 1;
       for (let d = 0; d < 20; d++) for (const p of players) for (const g of games) {
         if ((d + p.id.length + g.sort) % 4 === 0 && d === 0 && p.id === 'p3') continue;
-        const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 10 + ((d * 5 + p.id.charCodeAt(1)) % 12) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
+        const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 3 + ((d * 5 + p.id.charCodeAt(1)) % 8) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
         scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
       }
       return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, next: n };
