@@ -357,7 +357,7 @@ $('bForm').addEventListener('submit', async (e) => {
   if (!name) { $('bMsg').textContent = 'Give your beaver a name.'; return; }
   $('bMsg').textContent = 'Saving…';
   try { await api.saveProfile({ name, beaver: draft.beaver }); await refresh({ profiles: 1 }); $('onb').close(); }
-  catch (err) { $('bMsg').textContent = /name|duplicate|unique|23505/i.test(err.message + (err.code || '')) ? 'Another beaver already has that name.' : "Couldn't save your beaver. Try again."; }
+  catch (err) { $('bMsg').textContent = (err.code === '23505' || /profiles_name_unique|duplicate key/i.test(err.message || '')) ? 'Another beaver already has that name.' : "Couldn't save your beaver. " + (err.message ? '(' + err.message + ')' : 'Try again.'); }
 });
 
 $('addg').addEventListener('submit', async (e) => {

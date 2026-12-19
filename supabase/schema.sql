@@ -86,6 +86,24 @@ create policy "post own score" on public.scores for insert to authenticated
 create policy "undo own or admin" on public.scores for delete to authenticated
   using ((user_id = auth.uid() and created_at > now() - interval '10 minutes') or public.is_admin());
 
+-- Table access for the website. Newer Supabase projects don't grant this
+-- automatically; the rules above still decide what each person may do.
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.games, public.scores to anon, authenticated;
+grant delete on public.profiles to authenticated;
+grant insert (id, name, kind, url, sort), update (name, kind, url, sort), delete on public.games to authenticated;
+grant insert (user_id, game_id, day, score, raw), delete on public.scores to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- If an older profiles table has extra required columns, let them be empty.
+do $$ declare col text; begin
+  for col in select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and is_nullable = 'NO' and column_default is null
+      and column_name not in ('id', 'beaver', 'is_admin', 'created_at') loop
+    execute format('alter table public.profiles alter column %I drop not null', col);
+  end loop;
+end $$;
+
 -- Live updates.
 do $$ declare t text; begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
