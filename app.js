@@ -22,7 +22,7 @@ const sortedGames = () => [...games].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0
 const nm = (id) => (id === me ? 'You' : profile(id)?.name || 'Former player');
 const head = (id) => B.svg(profile(id)?.beaver || {}, { view: 'head' });
 // Logos for the games we know; other games show their first letter.
-const LOGOS = { krillion: ['logos/krillion.png', '#cfe4f0'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'] };
+const LOGOS = { krillion: ['logos/krillion.png', '#060e22'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'] };
 const gIcon = (g) => LOGOS[g.id] ? `<img class="logo-img" src="${LOGOS[g.id][0]}" style="background:${LOGOS[g.id][1]}" alt="${esc(g.name)} logo">` : `<span class="ic">${esc(g.name.charAt(0))}</span>`;
 const isTens = (g) => g && (g.id === 'daily-tens' || /daily\s*(tens|10s)/i.test(g.name));
 const fmt = (g, v) => {
