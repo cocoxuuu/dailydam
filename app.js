@@ -200,8 +200,8 @@ function render() { renderHeader(); renderBoard(); renderPanel(); renderWinners(
 /* ---------- sign-up: sign in → girl or boy → dress up → name ---------- */
 let draft = null, step = 1, editing = false;
 const TYPE_START = {
-  girl: { type: 'girl', hat: 'bow', face: 'happy', sweater: 'white', pattern: 'stripes', fur: 'caramel' },
-  boy: { type: 'boy', hat: 'cap', face: 'focused', sweater: 'navy', pattern: 'stripes', fur: 'chestnut' },
+  girl: { type: 'girl', hat: 'bow', face: 'happy', sweater: 'none', pattern: 'plain', fur: 'sand' },
+  boy: { type: 'boy', hat: 'none', face: 'cute', sweater: 'blue', pattern: 'stripes', fur: 'caramel' },
 };
 const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', hold: 'Holding', face: 'Face' };
 function openOnb(start) {

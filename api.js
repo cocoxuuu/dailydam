@@ -88,7 +88,7 @@
     let db;
     function seed() {
       const players = [
-        { id: 'p1', name: 'Maple', beaver: { type: 'girl', fur: 'sand', sweater: 'white', pattern: 'stripes', hat: 'bow', hold: 'mug', face: 'happy' } },
+        { id: 'p1', name: 'Maple', beaver: { type: 'girl', fur: 'sand', sweater: 'none', pattern: 'plain', hat: 'bow', hold: 'none', face: 'happy' } },
         { id: 'p2', name: 'Biscuit', beaver: { type: 'boy', fur: 'cocoa', sweater: 'navy', pattern: 'dots', hat: 'headphones', hold: 'controller', face: 'focused' } },
         { id: 'p3', name: 'Pebble', beaver: { type: 'girl', fur: 'caramel', sweater: 'brown', pattern: 'zigzag', hat: 'flower', hold: 'trophy', face: 'wink' } },
       ];
