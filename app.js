@@ -337,13 +337,13 @@ $('emailStep').addEventListener('submit', async (e) => {
   if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
   $('sMsg').textContent = 'Sending…';
   try { await api.sendCode(email); pendingEmail = email; $('sMsg').textContent = ''; goStep(1); $('code').focus(); }
-  catch (err) { $('sMsg').textContent = /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. Check the address and try again."; }
+  catch (err) { $('sMsg').textContent = /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. " + (err.message ? '(' + err.message + ')' : 'Check the address and try again.'); }
 });
 $('codeStep').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('sMsg').textContent = 'Checking…';
   try { await api.verifyCode(pendingEmail, $('code').value.trim()); pendingEmail = ''; $('code').value = ''; $('sMsg').textContent = ''; await afterSignIn(); }
-  catch (err) { $('sMsg').textContent = api.mode === 'demo' ? err.message : 'That code didn\'t work. Check it, or send a new one.'; }
+  catch (err) { $('sMsg').textContent = api.mode === 'demo' ? err.message : 'That code didn\'t work. Check it, or send a new one.' + (err.message ? ' (' + err.message + ')' : ''); }
 });
 $('resend').addEventListener('click', () => { pendingEmail = ''; $('sMsg').textContent = ''; goStep(1); });
 
