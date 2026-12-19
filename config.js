@@ -3,6 +3,6 @@
 // Both are safe to publish: the database rules in supabase/schema.sql protect the data.
 // Leave them empty to run the site in demo mode.
 window.DAILY_DAM_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://tacetlqitytlaoheloyh.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_2d-U_htQziCEkcbF60vjtw_HaJb8qZB',
 };
