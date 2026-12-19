@@ -46,8 +46,8 @@
       },
       userId: () => (user ? user.id : null),
       email: () => (user ? user.email : ''),
-      async sendCode(email) {
-        check(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } }));
+      async sendCode(email, create = true) {
+        check(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: create } }));
       },
       async verifyCode(email, token) {
         check(await sb.auth.verifyOtp({ email, token, type: 'email' }));

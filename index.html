@@ -67,7 +67,7 @@
     <p class="tag">Before you scroll any further</p>
     <h2>Join the dam</h2>
     <p class="pnote">Make your own beaver and start posting your daily scores. Takes a minute.</p>
-    <button class="pill" data-act="signin">Sign up or sign in</button>
+    <div class="prow"><button class="pill" data-act="join">Join the dam</button><button class="link" data-act="signin">Already have a beaver? Sign in</button></div>
    </div>
    <div id="pBuild" hidden>
     <p class="tag">Almost there</p>
@@ -144,11 +144,12 @@
 
   <section data-step="1">
    <div class="ohero"><div class="obeav" id="o1Beaver"></div>
-    <div><h2 id="oTitle">Welcome to the dam</h2><p class="lede">Sign in with your email. No password: we'll email you a sign-in link. You'll stay signed in on this device.</p>
+    <div><h2 id="oTitle">Join the dam</h2><p class="lede" id="oLede">Enter your email to start. No password: we'll email you a link, then you'll make your beaver.</p>
      <form id="emailStep">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
-      <button class="save wide" type="submit">Email me a link</button>
+      <button class="save wide" type="submit" id="emailGo">Email me a link</button>
+      <button class="link" type="button" id="swapMode">Already have a beaver? Sign in</button>
      </form>
      <form id="codeStep" hidden>
       <p class="lede">We sent an email to <b id="codeTo"></b>. Open it on this device and tap the sign-in link. Check spam if it's not there in a minute.</p>

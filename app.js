@@ -105,7 +105,7 @@ function renderHeader() {
   $('next').disabled = day >= t;
   const p = myProfile();
   $('mascot').innerHTML = B.svg(p?.beaver || B.DEFAULT, { view: 'head' });
-  $('acct').innerHTML = !me ? `<button class="ghost" data-act="signin">Sign in</button>`
+  $('acct').innerHTML = !me ? `<button class="ghost" data-act="signin">Sign in</button><button class="pill" data-act="join">Join</button>`
     : p ? `<button class="mebtn" data-act="edit" title="Edit your beaver"><span class="hd">${head(me)}</span>${esc(p.name)}</button><button class="ghost" data-act="signout">Sign out</button>`
     : `<button class="ghost" data-act="build">Finish my beaver</button><button class="ghost" data-act="signout">Sign out</button>`;
   const list = sortedGames();
@@ -239,6 +239,21 @@ const TYPE_START = {
   boy: { type: 'boy', hat: 'none', face: 'cute', sweater: 'blue', pattern: 'stripes', fur: 'caramel' },
 };
 const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', hold: 'Holding', face: 'Face' };
+// Joining makes a new account; signing in only works for an email that already has one.
+let authMode = 'join';
+function setAuthMode(m) {
+  authMode = m;
+  const join = m === 'join';
+  $('oTitle').textContent = join ? 'Join the dam' : 'Welcome back';
+  $('oLede').textContent = join ? "Enter your email to start. No password: we'll email you a link, then you'll make your beaver."
+    : "Enter the email you joined with. We'll send you a sign-in link. You'll stay signed in on this device.";
+  $('emailGo').textContent = join ? 'Email me a link' : 'Send my sign-in link';
+  $('swapMode').textContent = join ? 'Already have a beaver? Sign in' : 'New here? Join the dam';
+  $('steps').hidden = !join;
+  $('sMsg').textContent = '';
+}
+$('swapMode').addEventListener('click', () => setAuthMode(authMode === 'join' ? 'signin' : 'join'));
+
 function openOnb(start) {
   const p = myProfile();
   editing = !!p;
@@ -288,7 +303,7 @@ async function afterSignIn() {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button,[data-act]'); if (!b) return;
   const act = b.dataset.act;
-  if (act === 'signin') { openOnb(1); setTimeout(() => $(pendingEmail ? 'code' : 'email').focus(), 50); }
+  if (act === 'signin' || act === 'join') { setAuthMode(act); openOnb(1); setTimeout(() => $(pendingEmail ? 'code' : 'email').focus(), 50); }
   if (act === 'signout') { await api.signOut(); me = null; pendingEmail = ''; render(); }
   if (act === 'edit') openOnb(3);
   if (act === 'build') openOnb(2);
@@ -362,8 +377,8 @@ $('emailStep').addEventListener('submit', async (e) => {
   const email = $('email').value.trim();
   if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
   $('sMsg').textContent = 'Sending…';
-  try { await api.sendCode(email); pendingEmail = email; $('sMsg').textContent = ''; goStep(1); $('code').focus(); }
-  catch (err) { $('sMsg').textContent = /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. " + (err.message ? '(' + err.message + ')' : 'Check the address and try again.'); }
+  try { await api.sendCode(email, authMode === 'join'); pendingEmail = email; $('sMsg').textContent = ''; goStep(1); $('code').focus(); }
+  catch (err) { $('sMsg').textContent = /signups? not allowed|otp_disabled|user not found/i.test(err.message + (err.code || '')) ? 'No beaver uses that email yet. Tap "New here? Join the dam" below.' : /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. " + (err.message ? '(' + err.message + ')' : 'Check the address and try again.'); }
 });
 $('codeStep').addEventListener('submit', async (e) => {
   e.preventDefault();
