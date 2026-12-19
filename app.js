@@ -11,7 +11,7 @@ const isHttps = (u) => /^https:\/\//.test(u || '');
 
 let games = [], scores = [], profiles = [];
 let day = todayKey(), month = todayKey().slice(0, 7), sel = null;
-let me = null, pendingEmail = '', busy = false;
+let me = null, busy = false;
 let forcedGame = null;
 
 const profile = (id) => profiles.find((p) => p.id === id);
@@ -239,20 +239,42 @@ const TYPE_START = {
   boy: { type: 'boy', hat: 'none', face: 'cute', sweater: 'blue', pattern: 'stripes', fur: 'caramel' },
 };
 const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', hold: 'Holding', face: 'Face' };
-// Joining makes a new account; signing in only works for an email that already has one.
+// Join makes a new account; Sign in uses email + password; 'newpw' sets a new password.
 let authMode = 'join';
 function setAuthMode(m) {
   authMode = m;
-  const join = m === 'join';
-  $('oTitle').textContent = join ? 'Join the dam' : 'Welcome back';
-  $('oLede').textContent = join ? "Enter your email to start. No password: we'll email you a link, then you'll make your beaver."
-    : "Enter the email you joined with. We'll send you a sign-in link. You'll stay signed in on this device.";
-  $('emailGo').textContent = join ? 'Email me a link' : 'Send my sign-in link';
-  $('swapMode').textContent = join ? 'Already have a beaver? Sign in' : 'New here? Join the dam';
-  $('steps').hidden = !join;
+  const T = {
+    join: ['Join the dam', 'Pick an email and password. Next you\'ll make your beaver.', 'Create my account', 'Already have a beaver? Sign in'],
+    signin: ['Welcome back', 'Sign in with your email and password. You\'ll stay signed in on this device.', 'Sign in', 'New here? Join the dam'],
+    newpw: ['Choose a new password', 'Type a new password for your account.', 'Save password', ''],
+  }[m];
+  $('oTitle').textContent = T[0]; $('oLede').textContent = T[1]; $('authGo').textContent = T[2];
+  $('swapMode').textContent = T[3]; $('swapMode').hidden = m === 'newpw';
+  $('forgot').hidden = m !== 'signin';
+  $('emailRow').hidden = m === 'newpw';
+  $('pwLabel').textContent = m === 'signin' ? 'Password' : 'New password';
+  $('pw').autocomplete = m === 'signin' ? 'current-password' : 'new-password';
+  $('steps').hidden = m !== 'join';
   $('sMsg').textContent = '';
 }
+$('chgPw').addEventListener('click', () => { setAuthMode('newpw'); goStep(1); $('pw').focus(); });
 $('swapMode').addEventListener('click', () => setAuthMode(authMode === 'join' ? 'signin' : 'join'));
+$('forgot').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Type your email above first.'; return; }
+  $('sMsg').textContent = 'Sending…';
+  try { await api.resetPassword(email); $('sMsg').textContent = 'Check your email for a link to choose a new password.'; }
+  catch (err) { $('sMsg').textContent = "Couldn't send the email. " + (err.message ? '(' + err.message + ')' : ''); }
+});
+function authError(err) {
+  const m = (err && err.message) || '';
+  if (/already (been )?registered|already exists/i.test(m)) return 'That email already has a beaver. Tap "Already have a beaver? Sign in".';
+  if (/invalid login|invalid credentials/i.test(m)) return 'Wrong email or password.';
+  if (/not confirmed/i.test(m)) return 'This email still needs confirming. Check your inbox for the confirm link.';
+  if (/password/i.test(m) && /(least|short|weak|characters)/i.test(m)) return 'Password needs at least 6 characters.';
+  if (/rate|seconds|too many/i.test(m)) return 'Too many tries just now. Wait a minute and try again.';
+  return 'Something went wrong. ' + (m ? '(' + m + ')' : 'Try again.');
+}
 
 function openOnb(start) {
   const p = myProfile();
@@ -260,6 +282,7 @@ function openOnb(start) {
   if (!draft) draft = { name: p?.name || '', custom: !!p, beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
   $('bName').value = draft.name; $('bMsg').textContent = '';
   $('bSave').textContent = editing ? 'Save my beaver' : 'Enter the dam';
+  $('chgPw').hidden = !editing;
   if (!$('onb').open) $('onb').showModal();
   goStep(start);
 }
@@ -270,8 +293,6 @@ function goStep(n) {
   [...$('steps').children].forEach((li, i) => { li.className = (i + 1 <= n ? 'on' : '') + (editing && i === 0 ? ' off' : ''); });
   if (n === 1) {
     $('o1Beaver').innerHTML = B.svg({ ...B.DEFAULT, hat: 'none', hold: 'none', face: 'happy' }, { view: 'full' });
-    $('emailStep').hidden = !!pendingEmail; $('codeStep').hidden = !pendingEmail;
-    if (pendingEmail) $('codeTo').textContent = pendingEmail;
   }
   if (n === 2) {
     $('types').innerHTML = ['girl', 'boy'].map((t) => {
@@ -303,8 +324,8 @@ async function afterSignIn() {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button,[data-act]'); if (!b) return;
   const act = b.dataset.act;
-  if (act === 'signin' || act === 'join') { setAuthMode(act); openOnb(1); setTimeout(() => $(pendingEmail ? 'code' : 'email').focus(), 50); }
-  if (act === 'signout') { await api.signOut(); me = null; pendingEmail = ''; render(); }
+  if (act === 'signin' || act === 'join') { setAuthMode(act); openOnb(1); setTimeout(() => $('email').focus(), 50); }
+  if (act === 'signout') { await api.signOut(); me = null; render(); }
   if (act === 'edit') openOnb(3);
   if (act === 'build') openOnb(2);
   if (b.dataset.go) goStep(+b.dataset.go);
@@ -372,21 +393,23 @@ $('pPost').addEventListener('submit', async (e) => {
   busy = false; render();
 });
 
-$('emailStep').addEventListener('submit', async (e) => {
+$('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('email').value.trim();
-  if (!/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
-  $('sMsg').textContent = 'Sending…';
-  try { await api.sendCode(email, authMode === 'join'); pendingEmail = email; $('sMsg').textContent = ''; goStep(1); $('code').focus(); }
-  catch (err) { $('sMsg').textContent = /signups? not allowed|otp_disabled|user not found/i.test(err.message + (err.code || '')) ? 'No beaver uses that email yet. Tap "New here? Join the dam" below.' : /rate|seconds/i.test(err.message) ? 'Too many emails just now. Wait a minute and try again.' : "Couldn't send the email. " + (err.message ? '(' + err.message + ')' : 'Check the address and try again.'); }
+  const email = $('email').value.trim(), pw = $('pw').value;
+  if (authMode !== 'newpw' && !/^\S+@\S+\.\S+$/.test(email)) { $('sMsg').textContent = 'Enter your email address.'; return; }
+  if (pw.length < 6) { $('sMsg').textContent = 'Password needs at least 6 characters.'; return; }
+  $('sMsg').textContent = authMode === 'join' ? 'Creating your account…' : 'One sec…';
+  try {
+    if (authMode === 'join') {
+      const r = await api.signUp(email, pw);
+      if (r.needsConfirm) { $('sMsg').textContent = 'Almost there: check your email and tap the confirm link, then sign in.'; return; }
+    } else if (authMode === 'signin') await api.signIn(email, pw);
+    else { await api.setPassword(pw); $('pw').value = ''; $('sMsg').textContent = 'Password saved.'; setTimeout(() => $('onb').open && $('onb').close(), 900); return; }
+    $('pw').value = '';
+    if (authMode !== 'newpw') $('sMsg').textContent = '';
+    await afterSignIn();
+  } catch (err) { $('sMsg').textContent = authError(err); }
 });
-$('codeStep').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('sMsg').textContent = 'Checking…';
-  try { await api.verifyCode(pendingEmail, $('code').value.trim()); pendingEmail = ''; $('code').value = ''; $('sMsg').textContent = ''; await afterSignIn(); }
-  catch (err) { $('sMsg').textContent = api.mode === 'demo' ? err.message : 'That code didn\'t work. Check it, or send a new one.' + (err.message ? ' (' + err.message + ')' : ''); }
-});
-$('resend').addEventListener('click', () => { pendingEmail = ''; $('sMsg').textContent = ''; goStep(1); });
 
 $('onb').addEventListener('close', () => { draft = null; render(); });
 $('oClose').addEventListener('click', () => $('onb').close());
@@ -431,6 +454,7 @@ setInterval(() => { const t = todayKey(); if (t !== lastToday) { if (day === las
 if (api.mode === 'demo') $('demo').hidden = false;
 render();
 api.init(async (what) => {
+  if (what === 'recovery') { setAuthMode('newpw'); openOnb(1); return; }
   if (what.startsWith('status:')) {
     const ok = what === 'status:SUBSCRIBED';
     $('live').classList.toggle('on', ok); $('liveTx').textContent = ok ? 'Live' : 'Reconnecting…';

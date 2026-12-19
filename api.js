@@ -10,6 +10,8 @@
   const normProfile = (r) => ({ id: r.id, name: r.name, beaver: r.beaver || {}, admin: !!r.is_admin });
 
   function supabaseApi() {
+    // A password-reset link lands here with type=recovery in the address; note it before the client tidies the URL.
+    let recovering = /type=recovery/.test(location.hash + location.search);
     const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
       // Keeps people signed in on this device: the session is stored in the browser and refreshed automatically.
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'daily-dam-auth' },
@@ -34,7 +36,9 @@
       async init(onChange) {
         const { data } = await sb.auth.getSession();
         user = data.session?.user || null;
-        sb.auth.onAuthStateChange((_e, session) => {
+        if (recovering && user) setTimeout(() => onChange('recovery'), 300);
+        sb.auth.onAuthStateChange((ev, session) => {
+          if (ev === 'PASSWORD_RECOVERY' && !recovering) { recovering = true; setTimeout(() => onChange('recovery'), 300); }
           const next = session?.user || null;
           if ((next && next.id) !== (user && user.id)) { user = next; onChange('auth'); }
         });
@@ -46,12 +50,14 @@
       },
       userId: () => (user ? user.id : null),
       email: () => (user ? user.email : ''),
-      async sendCode(email, create = true) {
-        check(await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: create } }));
+      async signUp(email, password) {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+        return { needsConfirm: !data.session };
       },
-      async verifyCode(email, token) {
-        check(await sb.auth.verifyOtp({ email, token, type: 'email' }));
-      },
+      async signIn(email, password) { check(await sb.auth.signInWithPassword({ email, password })); },
+      async resetPassword(email) { check(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
+      async setPassword(password) { check(await sb.auth.updateUser({ password })); },
       async signOut() { await sb.auth.signOut(); user = null; },
       async load(what) {
         const r = {};
@@ -114,11 +120,10 @@
       async init(cb) { onChange = cb; setTimeout(() => cb('status:SUBSCRIBED'), 50); },
       userId: () => db.me,
       email: () => db.email,
-      async sendCode(email) { db.pending = email; },
-      async verifyCode(email, code) {
-        if (!/^\d{6}$/.test(code)) throw new Error('In demo mode any 6 digits work.');
-        db.me = 'me-' + email.toLowerCase(); db.email = email; changed('auth');
-      },
+      async signUp(email) { db.me = 'me-' + email.toLowerCase(); db.email = email; changed('auth'); return { needsConfirm: false }; },
+      async signIn(email) { db.me = 'me-' + email.toLowerCase(); db.email = email; changed('auth'); },
+      async resetPassword() {},
+      async setPassword() {},
       async signOut() { db.me = null; db.email = ''; changed('auth'); },
       async load() { return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores })); },
       async saveProfile(p) {
