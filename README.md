@@ -26,7 +26,7 @@ With `config.js` left empty, the site runs in **demo mode**. Everything is saved
    Your code: {{ .Token }}
    ```
 
-4. Open **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `config.js`. Both are meant to be public. The database rules decide what anyone can do.
+4. Click **Connect** at the top of your project and scroll to the code box, or open **Project Settings → API Keys**. Copy the **Project URL** and the **publishable** key (`sb_publishable_…`) or the legacy **anon** key (`eyJ…`) into `config.js`. Either key works. Both values are meant to be public: the database rules decide what anyone can do. Never use the `service_role` or `secret` key here.
 
 ### 2. Host the site (about 5 minutes)
 
