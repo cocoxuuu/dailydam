@@ -94,12 +94,17 @@
   }
 
   /* ---------- top bar ---------- */
+  // The logo is the house beaver's face; the speaker turns sound effects on and off.
+  const LOGO = B.svg(B.DEFAULT, { view: 'head' });
+  const SPK = (x) => `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10l-4-3H2z"/>${x}</svg>`;
+  const SPK_ON = SPK('<path fill="currentColor" d="M11 6h1v4h-1zM13 4h1v8h-1z"/>');
+  const SPK_OFF = SPK('<path fill="currentColor" d="M11 6h1v1h-1zM12 7h1v1h-1zM13 8h1v1h-1zM13 6h1v1h-1zM11 8h1v1h-1z"/>');
   function renderBar() {
     const bar = $('topbar'); if (!bar) return;
     const p = myProfile(), req = S.me ? incoming().length : 0;
     const link = (href, id, text) => `<a href="${href}" class="${page === id ? 'on' : ''}"${page === id ? ' aria-current="page"' : ''}>${text}</a>`;
-    bar.innerHTML = `<div class="tl"><a class="tlogo" href="index.html" aria-label="Daily Dam home">DD</a>${link('index.html', 'arcade', 'Arcade')}${link('rankings.html', 'rankings', 'Rankings')}<button type="button" data-act="friends">Friends${req ? `<span class="badge" aria-label="${req} new">${req}</span>` : ''}</button></div>
-      <div class="tr">${!S.me ? `<button type="button" data-act="signin">Sign in</button><button type="button" class="solid" data-act="join">Join</button>`
+    bar.innerHTML = `<div class="tl"><a class="tlogo" href="index.html" aria-label="Daily Dam home">${LOGO}</a>${link('index.html', 'arcade', 'Arcade')}${link('rankings.html', 'rankings', 'Rankings')}<button type="button" data-act="friends">Friends${req ? `<span class="badge" aria-label="${req} new">${req}</span>` : ''}</button></div>
+      <div class="tr">${window.Sfx ? `<button type="button" class="mute" data-act="mute" aria-pressed="${!Sfx.isMuted()}" aria-label="Sound effects" title="Sound ${Sfx.isMuted() ? 'off' : 'on'}">${Sfx.isMuted() ? SPK_OFF : SPK_ON}</button>` : ''}${!S.me ? `<button type="button" data-act="signin">Sign in</button><button type="button" class="solid" data-act="join">Join</button>`
         : p ? `<button type="button" class="mechip" data-act="drawer" aria-label="Your account"><span class="hd">${head(S.me)}</span><span class="nm">${esc(p.name)}</span></button>`
         : `<button type="button" class="solid" data-act="build">Finish my beaver</button>`}</div>`;
   }
@@ -338,6 +343,7 @@
     if (act === 'friends') openFriends();
     if (act === 'close-drawer') $('drawer').close();
     if (act === 'demo-reset') api.resetDemo?.();
+    if (act === 'mute') { Sfx.setMuted(!Sfx.isMuted()); renderBar(); }
     if (b.dataset.dtab) { dtab = b.dataset.dtab; renderDrawer(); }
     if (b.closest('#onb')) {
       if (b.dataset.go) goStep(+b.dataset.go);

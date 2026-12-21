@@ -116,8 +116,8 @@
         { id: 'spotle', name: 'Spotle', kind: 'tries', url: 'https://spotle.movie/', sort: 1 },
         { id: 'daily-tens', name: 'Daily Tens', kind: 'points', url: 'https://dailytens.com/', sort: 2 },
         { id: 'dam-word', name: 'Dam Word', kind: 'tries', url: '', sort: 3 },
-        { id: 'branch-out', name: 'Branch Out', kind: 'tries', url: '', sort: 4 },
-        { id: 'reel', name: 'Reel', kind: 'tries', url: '', sort: 5 },
+        { id: 'branch-out', name: 'Connect the Logs', kind: 'tries', url: '', sort: 4 },
+        { id: 'reel', name: 'Movie Night', kind: 'tries', url: '', sort: 5 },
         { id: 'top-5', name: 'Top 5', kind: 'points', url: '', sort: 6 },
       ];
       const scores = [];

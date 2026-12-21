@@ -10,7 +10,7 @@ function pxDraw(cv, rows, pal, s = 1) {
 }
 const ICONS = {
   word: [['gggggggggggg', 'gGGGGGGGGGGg', 'gGwGGGGGGwGg', 'gGwGGGGGGwGg', 'gGwGGwwGGwGg', 'gGwGGwwGGwGg', 'gGwGwGGwGwGg', 'gGwwGGGGwwGg', 'gGwGGGGGGwGg', 'gGGGGGGGGGGg', 'gggggggggggg'], { g: '#1f7a4f', G: '#3fbf7f', w: '#fff' }],
-  branch: [['.........gg.', '........gGGg', '.....b.gGGg.', '....b...gg..', '...b.b......', '..b...b.gg..', '.b.....bGGg.', 'b.......gg..', 'b...........', '.b..........'], { b: '#9a6232', g: '#1f7a4f', G: '#5ccf8f' }],
+  branch: [['.....dd.....', '....drRd....', '....dRrd....', '.....dd.....', '...dd..dd...', '..drRddrRd..', '..dRrddRrd..', '...dd..dd...', '.dd..dd..dd.', 'drRddrRddrRd', 'dRrddRrddRrd', '.dd..dd..dd.'], { d: '#5c3a1e', r: '#d9a066', R: '#b98245' }],
   reel: [['wkwkwkwkwkw.', 'kwkwkwkwkwk.', '.k........k.', 'wwwwwwwwwww.', 'wkkkkkkkkkw.', 'wkkrrrrkkkw.', 'wkkrrrrkkkw.', 'wkkkkkkkkkw.', 'wwwwwwwwwww.'], { w: '#eef5f2', k: '#1a2a30', r: '#e2604b' }],
   top5: [['.yyyyyyyyy..', 'yyYYYYYYYyy.', 'y.YYYYYYY.y.', 'y.YYYYYYY.y.', '.yyYYYYYyy..', '...YYYYY....', '....YYY.....', '.....Y......', '....yyy.....', '...yyyyy....'], { y: '#b9772a', Y: '#f0c34a' }],
 };

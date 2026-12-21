@@ -154,12 +154,16 @@ insert into public.games (id, name, kind, url, sort) values
   ('krillion', 'Krillion', 'points', 'https://krillion.io/', 0),
   ('spotle', 'Spotle', 'tries', 'https://spotle.movie/', 1),
   ('daily-tens', 'Daily Tens', 'points', 'https://dailytens.com/', 2),
-  -- The Daily Dam Arcade (arcade.html). An admin opening the arcade also adds these.
+  -- The Daily Dam Arcade (the home page). An admin opening it also adds these.
   ('dam-word', 'Dam Word', 'tries', '', 3),
-  ('branch-out', 'Branch Out', 'tries', '', 4),
-  ('reel', 'Reel', 'tries', '', 5),
+  ('branch-out', 'Connect the Logs', 'tries', '', 4),
+  ('reel', 'Movie Night', 'tries', '', 5),
   ('top-5', 'Top 5', 'points', '', 6)
 on conflict (id) do nothing;
+
+-- Arcade games that were renamed (their scores stay as they are).
+update public.games set name = 'Connect the Logs' where id = 'branch-out' and name = 'Branch Out';
+update public.games set name = 'Movie Night' where id = 'reel' and name = 'Reel';
 
 -- Quick check: should show games 7, rules 15, live_tables 4.
 select

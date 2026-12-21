@@ -30,6 +30,8 @@ function showResult(el, title, line, share, game, score) {
   tabs();
 }
 let cleanup = () => {};
+// true/false = the game's end (win/lose jingle); a string = that sound.
+const sound = (x) => window.Sfx && Sfx.play(x === true ? 'win' : x === false ? 'lose' : x);
 
 /* ---------- 1. Dam Word ---------- */
 function damWord() {
@@ -66,6 +68,7 @@ function damWord() {
   function finish() {
     done = true; save(); draw();
     const won = rows.includes(answer), used = rows.length + (hint != null ? 1 : 0);
+    sound(won);
     const em = { h: '🟩', n: '🟨', m: '⬛' };
     const share = `Dam Word #${DAY} ${won ? used : 'X'}/6${hint != null ? ' (hint)' : ''}\n${rows.map((g) => score(g).map((r) => em[r]).join('')).join('\n')}`;
     showResult($('wRes'), won ? `Solved in ${used}` : `The word was ${answer.toUpperCase()}`, won ? (used <= 3 ? 'Sharp.' : 'Got there.') : 'New word tomorrow.', share, 'word', won ? used : 7);
@@ -73,14 +76,16 @@ function damWord() {
   function key(k) {
     if (done) return;
     $('wMsg').textContent = '';
-    if (k === 'back') cur = cur.slice(0, -1);
+    const sfx = window.Sfx ? Sfx.play : () => {};
+    if (k === 'back') { if (cur) sfx('tap'); cur = cur.slice(0, -1); }
     else if (k === 'enter') {
       if (cur.length < 5) { $('wMsg').textContent = 'Five letters, please.'; return; }
-      if (!valid.has(cur) && cur !== answer) { $('wMsg').textContent = `${cur.toUpperCase()} isn't in the word list.`; const r = $('wg').children[rows.length]; r && r.classList.add('shake'); return; }
+      if (!valid.has(cur) && cur !== answer) { $('wMsg').textContent = `${cur.toUpperCase()} isn't in the word list.`; sfx('bad'); const r = $('wg').children[rows.length]; r && r.classList.remove('shake'); void (r && r.offsetWidth); r && r.classList.add('shake'); return; }
       rows.push(cur); cur = '';
       if (rows[rows.length - 1] === answer || rows.length >= maxRows()) { finish(); return; }
+      sfx(score(rows[rows.length - 1]).includes('h') ? 'flip' : 'tap');
       save();
-    } else if (/^[a-z]$/.test(k) && cur.length < 5) cur += k;
+    } else if (/^[a-z]$/.test(k) && cur.length < 5) { cur += k; sfx('tap'); }
     draw();
   }
   $('kb').addEventListener('click', (e) => { const b = e.target.closest('.k'); if (b) key(b.dataset.k); });
@@ -89,13 +94,13 @@ function damWord() {
   $('hintBtn').onclick = () => {
     const known = new Set(); rows.forEach((g) => score(g).forEach((r, i) => r === 'h' && known.add(i)));
     const order = shuffle([0, 1, 2, 3, 4], rng(DAY * 17));
-    hint = order.find((i) => !known.has(i)) ?? order[0]; save(); draw();
+    hint = order.find((i) => !known.has(i)) ?? order[0]; sound('pop'); save(); draw();
     if (rows.length >= maxRows()) finish();
   };
   draw(); if (done) finish();
 }
 
-/* ---------- 3. Branch Out ---------- */
+/* ---------- 3. Connect the Logs ---------- */
 const BRANCH = [
   [['Beaver builds', 'DAM LODGE CANAL BURROW'], ['Pond life', 'FROG DUCK LILY REED'], ['Card games', 'SNAP POKER RUMMY BRIDGE'], ['___board', 'KEY SKATE CLIP SURF']],
   [['Trees', 'OAK ASPEN BIRCH WILLOW'], ['Coffee orders', 'LATTE MOCHA CORTADO AMERICANO'], ['Shades of green', 'SAGE MINT OLIVE LIME'], ['___nut', 'PEA CHEST HAZEL COCO']],
@@ -116,7 +121,7 @@ function branchOut() {
   let sel = [], done = !!(saved && saved.done);
   let view = shuffle(groups.flatMap((g) => g.words), rng(DAY * 977 + 11));
   const groupOf = (w) => groups.find((g) => g.words.includes(w));
-  $('main').innerHTML = `<div class="ghead"><h2>Branch Out <small>#${DAY}</small></h2><p>Find four groups of four. Some words look like they fit more than one group. You get 4 mistakes.</p></div>
+  $('main').innerHTML = `<div class="ghead"><h2>Connect the Logs <small>#${DAY}</small></h2><p>Find four groups of four. Some words look like they fit more than one group. You get 4 mistakes.</p></div>
     <div class="card"><div class="grid4" id="g4"></div>
     <div class="row" style="justify-content:space-between;margin-top:14px"><div class="dots" id="dots"></div>
     <div class="row"><button class="ghost" id="shuf">Shuffle</button><button class="ghost" id="desel">Clear</button><button class="solid" id="sub" disabled>Submit</button></div></div>
@@ -131,18 +136,18 @@ function branchOut() {
   }
   const save = () => store.set('branch', { solved, guesses, mistakes, done, score: mistakes });
   function finish(won) {
-    done = true; groups.forEach((g) => { if (!solved.includes(g.c)) solved.push(g.c); }); draw(); save();
+    done = true; groups.forEach((g) => { if (!solved.includes(g.c)) solved.push(g.c); }); draw(); save(); sound(won);
     const sq = ['🟨', '🟩', '🟦', '🟪'];
-    const share = `Branch Out #${DAY} ${won ? mistakes + (mistakes === 1 ? ' mistake' : ' mistakes') : 'X'}\n${guesses.map((g) => g.map((c) => sq[c]).join('')).join('\n')}`;
+    const share = `Connect the Logs #${DAY} ${won ? mistakes + (mistakes === 1 ? ' mistake' : ' mistakes') : 'X'}\n${guesses.map((g) => g.map((c) => sq[c]).join('')).join('\n')}`;
     showResult($('bRes'), won ? (mistakes ? `Solved with ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}` : 'Perfect, no mistakes') : 'Out of mistakes', won ? 'All four groups found.' : 'Here are the groups.', share, 'branch', won ? mistakes : 4);
   }
   $('g4').addEventListener('click', (e) => {
     const b = e.target.closest('.w'); if (!b || done) return;
     const w = b.dataset.w;
-    if (sel.includes(w)) sel = sel.filter((x) => x !== w); else if (sel.length < 4) sel.push(w);
+    if (sel.includes(w)) { sel = sel.filter((x) => x !== w); sound('tap'); } else if (sel.length < 4) { sel.push(w); sound('select'); }
     $('bMsg').textContent = ''; draw();
   });
-  $('shuf').onclick = () => { view = shuffle(view, Math.random); draw(); };
+  $('shuf').onclick = () => { view = shuffle(view, Math.random); sound('pop'); draw(); };
   $('desel').onclick = () => { sel = []; draw(); };
   $('sub').onclick = () => {
     const key = [...sel].sort().join();
@@ -150,15 +155,15 @@ function branchOut() {
     const cs = sel.map((w) => groupOf(w).c); guesses.push(Object.assign([...cs], { w: [...sel] }));
     const counts = {}; cs.forEach((c) => (counts[c] = (counts[c] || 0) + 1));
     const top = Math.max(...Object.values(counts));
-    if (top === 4) { solved.push(cs[0]); sel = []; $('bMsg').textContent = ''; save(); draw(); if (solved.length === 4) finish(true); return; }
-    mistakes++; $('bMsg').textContent = top === 3 ? 'One away…' : 'Not quite.';
+    if (top === 4) { solved.push(cs[0]); sel = []; $('bMsg').textContent = ''; save(); draw(); if (solved.length === 4) finish(true); else sound('good'); return; }
+    mistakes++; $('bMsg').textContent = top === 3 ? 'One away…' : 'Not quite.'; if (mistakes < 4) sound('bad');
     $('g4').classList.remove('shake'); void $('g4').offsetWidth; $('g4').classList.add('shake');
     save(); draw(); if (mistakes >= 4) finish(false);
   };
   draw(); if (done) finish(mistakes < 4);
 }
 
-/* ---------- 4. Reel ---------- */
+/* ---------- 4. Movie Night ---------- */
 // [title, year, director, genres, top-billed cast]
 const MOVIES = [
   ['The Shawshank Redemption', 1994, 'Frank Darabont', 'Drama', 'Tim Robbins|Morgan Freeman|Bob Gunton'],
@@ -299,7 +304,7 @@ function reel() {
   let gs = saved ? saved.gs : [], done = !!(saved && saved.done);
   // Every miss unlocks one more credit about the mystery movie.
   const CREDS = [['Genre', ans.g.join(' · ')], ['Decade', Math.floor(ans.y / 10) * 10 + 's'], ['Supporting', ans.c[2]], ['Director', ans.d], ['Co-star', ans.c[1]], ['Lead', ans.c[0]], ['Year', ans.y]];
-  $('main').innerHTML = `<div class="ghead"><h2>Reel <small>#${DAY}</small></h2><p>Guess today's movie in 8 tries. Each guess shows what it shares with the mystery movie, and every miss unlocks a new clue.</p></div>
+  $('main').innerHTML = `<div class="ghead"><h2>Movie Night <small>#${DAY}</small></h2><p>Guess today's movie in 8 tries. Each guess shows what it shares with the mystery movie, and every miss unlocks a new clue.</p></div>
    <div class="ac"><label class="sr" for="mIn">Movie title</label><input id="mIn" autocomplete="off" placeholder="Search for a movie…" role="combobox" aria-expanded="false" aria-controls="mOpts"><ul class="opts" id="mOpts" role="listbox" hidden></ul></div>
    <p class="msg" id="mMsg" aria-live="polite" style="margin-bottom:0"></p>
    <div class="creds" id="creds"></div>
@@ -341,7 +346,8 @@ function reel() {
   function finish() {
     done = true; save(); draw();
     const won = gs.includes(ans.t);
-    const share = `Reel #${DAY} ${won ? gs.length : 'X'}/${MAX}\n${gs.map((t) => (t === ans.t ? '🟩' : '🟥')).join('')}`;
+    sound(won);
+    const share = `Movie Night #${DAY} ${won ? gs.length : 'X'}/${MAX}\n${gs.map((t) => (t === ans.t ? '🟩' : '🟥')).join('')}`;
     showResult($('mRes'), won ? `${ans.t} in ${gs.length}` : `It was ${ans.t} (${ans.y})`, won ? `Got it in ${gs.length} of ${MAX}.` : 'New movie tomorrow.', share, 'reel', won ? gs.length : 9);
     $('mRes').scrollIntoView({ block: 'nearest' });
   }
@@ -349,7 +355,7 @@ function reel() {
     if (done || !t) return;
     if (gs.includes(t)) { $('mMsg').textContent = 'You already guessed that one.'; return; }
     gs.push(t); $('mIn').value = ''; closeOpts(); $('mMsg').textContent = '';
-    if (t === ans.t || gs.length >= MAX) finish(); else { save(); draw(); }
+    if (t === ans.t || gs.length >= MAX) finish(); else { sound('bad'); save(); draw(); }
   }
   let act = -1, matches = [];
   const closeOpts = () => { if (!$('mOpts')) return; $('mOpts').hidden = true; $('mIn').setAttribute('aria-expanded', 'false'); act = -1; };
@@ -409,6 +415,7 @@ function top5() {
   const save = () => store.set('top5', { found, wrong, done, score: found.length });
   function finish() {
     done = true; save(); draw();
+    sound(found.length >= 3);
     const share = `Top 5 #${DAY} ${found.length}/5\n${items.map((_, i) => (found.includes(i) ? '🟩' : '⬛')).join('')}`;
     showResult($('tRes'), `${found.length} of 5`, found.length === 5 ? 'Full list.' : 'The full list is above.', share, 'top5', found.length);
   }
@@ -420,11 +427,11 @@ function top5() {
     $('tIn').value = '';
     if (i >= 0) {
       if (found.includes(i)) { $('tMsg').textContent = 'Already got that one.'; return; }
-      found.push(i); $('tMsg').textContent = `Yes, #${i + 1}.`;
+      found.push(i); $('tMsg').textContent = `Yes, #${i + 1}.`; if (found.length < 5) sound('good');
       if (found.length === 5) return finish();
     } else {
       if (wrong.map(norm).includes(k)) { $('tMsg').textContent = 'You already tried that.'; return; }
-      wrong.push(v); $('tMsg').textContent = 'Not on the list.';
+      wrong.push(v); $('tMsg').textContent = 'Not on the list.'; if (wrong.length < STRIKES) sound('bad');
       $('tIn').classList.remove('shake'); void $('tIn').offsetWidth; $('tIn').classList.add('shake');
       if (wrong.length >= STRIKES) return finish();
     }
@@ -437,12 +444,12 @@ function top5() {
 const { pxDraw, ICONS } = window.Scene;
 
 /* ---------- Daily Dam connection ---------- */
-// Each arcade game is a game on the Daily Dam board. Scores: Dam Word and Reel = guesses used
-// (a miss counts as one more than allowed), Branch Out = mistakes (4 = ran out), Top 5 = answers found.
+// Each arcade game is a game on the Daily Dam board. Scores: Dam Word and Movie Night = guesses used
+// (a miss counts as one more than allowed), Connect the Logs = mistakes (4 = ran out), Top 5 = answers found.
 const BOARD = {
   word: { id: 'dam-word', name: 'Dam Word', kind: 'tries' },
-  branch: { id: 'branch-out', name: 'Branch Out', kind: 'tries' },
-  reel: { id: 'reel', name: 'Reel', kind: 'tries' },
+  branch: { id: 'branch-out', name: 'Connect the Logs', kind: 'tries' },
+  reel: { id: 'reel', name: 'Movie Night', kind: 'tries' },
   top5: { id: 'top-5', name: 'Top 5', kind: 'points' },
 };
 let posted = {};
@@ -458,7 +465,10 @@ async function sync() {
     adding = true;
     let sort = Math.max(0, ...S.games.map((g) => g.sort || 0)), added = false;
     for (const g of Object.values(BOARD)) {
-      if (S.games.some((x) => x.id === g.id)) continue;
+      const have = S.games.find((x) => x.id === g.id);
+      // Renamed arcade games (Branch Out, Reel) get their new names on the board.
+      if (have && have.name !== g.name && /^(Branch Out|Reel)$/.test(have.name)) { try { await api.updateGame({ ...have, name: g.name }); added = true; } catch (e) { console.warn(e); } continue; }
+      if (have) continue;
       try { await api.addGame({ ...g, url: '', sort: ++sort }); added = true; } catch (e) { console.warn('Could not add', g.id, e); }
     }
     adding = false;
@@ -555,8 +565,8 @@ function lockedElsewhere(key) {
 // [key, name, subtitle, game, local result label, board score label]
 const GAMES = [
   ['word', 'Dam Word', 'Five letters, six tries', damWord, (s) => (s.score ? s.score + '/6' : 'X/6'), (v) => (v > 6 ? 'X/6' : v + '/6')],
-  ['branch', 'Branch Out', 'Four groups of four', branchOut, (s) => s.score + (s.score === 1 ? ' mistake' : ' mistakes'), (v) => (v >= 4 ? 'out of mistakes' : v + (v === 1 ? ' mistake' : ' mistakes'))],
-  ['reel', 'Reel', 'Guess the movie', reel, (s) => (s.score ? s.score + '/8' : 'X/8'), (v) => (v > 8 ? 'X/8' : v + '/8')],
+  ['branch', 'Connect the Logs', 'Four groups of four', branchOut, (s) => s.score + (s.score === 1 ? ' mistake' : ' mistakes'), (v) => (v >= 4 ? 'out of mistakes' : v + (v === 1 ? ' mistake' : ' mistakes'))],
+  ['reel', 'Movie Night', 'Guess the movie', reel, (s) => (s.score ? s.score + '/8' : 'X/8'), (v) => (v > 8 ? 'X/8' : v + '/8')],
   ['top5', 'Top 5', 'Name the whole list', top5, (s) => s.score + '/5', (v) => v + '/5'],
 ];
 let current = 'word';
@@ -575,7 +585,7 @@ function show(id, scroll) {
   const hash = '#' + BOARD[id].id; if (location.hash !== hash) history.replaceState(null, '', hash);
   if (scroll) $('main').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) show(t.dataset.g, true); });
+$('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) { sound('pop'); show(t.dataset.g, true); } });
 $('dayTag').textContent = `Day #${DAY} · ` + today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const scene = window.Scene.start($('scene'));
 const fromHash = () => (Object.entries(BOARD).find(([, g]) => '#' + g.id === location.hash) || ['word'])[0];

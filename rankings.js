@@ -36,7 +36,7 @@ function readScore(g, text) {
   const hi = KINDS[g.kind]?.hi !== false;
   // Daily Tens: every 🏆 is one right answer, every ❌ a miss.
   if (isTens(g) && /🏆/u.test(t)) return (t.match(/🏆/gu) || []).length;
-  // Branch Out: "2 mistakes", or X when you ran out.
+  // Connect the Logs: "2 mistakes", or X when you ran out.
   if (g.id === 'branch-out') { const m = t.match(/(\d+)\s*mistakes?/i); if (m) return +m[1]; if (/\bX\b/.test(t)) return 4; }
   if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
   // "3/10" or "X/10"

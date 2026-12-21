@@ -207,7 +207,12 @@ label{display:block;font:700 11.5px/1.2 'Space Mono',monospace;letter-spacing:.0
 .topbar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px clamp(10px,3vw,24px);background:#0b1a20f2;border-bottom:2px solid #06141a;backdrop-filter:blur(6px)}
 .topbar .tl,.topbar .tr{display:flex;align-items:center;gap:2px}
 .topbar .tr{gap:8px}
-.tlogo{width:38px;height:38px;display:grid;place-items:center;background:var(--brand);color:#1d1204;font:400 15px/1 Silkscreen,monospace;text-decoration:none;border-radius:3px;box-shadow:0 3px 0 #8a5a22;margin-right:8px}
+.tlogo{width:46px;height:40px;display:grid;place-items:center;text-decoration:none;margin-right:8px;padding:2px}
+.tlogo svg{width:100%;height:100%;image-rendering:pixelated}
+.tlogo:hover svg{transform:translateY(-2px)}
+.mute{width:40px;min-height:40px;padding:0;display:grid;place-items:center;color:var(--mut);border:2px solid var(--line);border-radius:4px}
+.mute svg{width:20px;height:20px}
+.mute[aria-pressed=true]{color:var(--brand)}
 .topbar .tl a:not(.tlogo),.topbar .tl button{font:400 14px/1 Silkscreen,monospace;color:var(--mut);text-decoration:none;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;gap:6px;border-radius:3px}
 .topbar .tl a.on{color:var(--tx);background:var(--tile)}
 .topbar .tl a:hover,.topbar .tl button:hover{color:var(--tx)}
@@ -220,7 +225,7 @@ label{display:block;font:700 11.5px/1.2 'Space Mono',monospace;letter-spacing:.0
 .invitebar{position:sticky;top:52px;z-index:19;display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;background:#f3d6a0;color:#3a2410;font-weight:600}
 .invitebar .solid{box-shadow:0 3px 0 #8a5a22}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--tx);color:var(--bg);font-weight:700;padding:12px 18px;border-radius:4px;box-shadow:0 6px 0 #0006;max-width:calc(100vw - 28px);animation:rise .25s}
-@media(max-width:560px){.topbar .tl a:not(.tlogo),.topbar .tl button{padding:0 8px;font-size:12.5px}.tlogo{width:34px;height:34px;margin-right:2px;font-size:13px}.mechip .nm{display:none}.mechip{padding:0 4px}.topbar .tr [data-act=signin]{display:none}}
+@media(max-width:560px){.topbar .tl a:not(.tlogo),.topbar .tl button{padding:0 8px;font-size:12.5px}.tlogo{width:38px;height:34px;margin-right:0}.mute{width:36px}.mechip .nm{display:none}.mechip{padding:0 4px}.topbar .tr [data-act=signin]{display:none}}
 @media(max-width:370px){.topbar .tl a:not(.tlogo),.topbar .tl button{padding:0 6px;font-size:11.5px}}
 
 /* hero variants */
