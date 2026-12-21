@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1a20">
+<title>Rankings · Daily Dam</title>
+<meta name="description" content="Daily Dam rankings: today's podium, monthly champions and all-time wins, for you and your friends.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Silkscreen&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dam.css">
+</head>
+<body data-page="rankings">
+<nav class="topbar" id="topbar" aria-label="Daily Dam"></nav>
+<header class="hero mini"><canvas id="scene" aria-hidden="true"></canvas>
+ <div class="htext"><h1>RANKINGS</h1><p>Who runs the dam?</p></div></header>
+
+<main class="wrap rk">
+ <div class="rkbar">
+  <div class="seg" role="group" aria-label="Time period" id="period"><button type="button" data-period="day">Today</button><button type="button" data-period="month">Month</button><button type="button" data-period="all">All time</button></div>
+  <div class="seg" role="group" aria-label="Whose scores" id="scope"><button type="button" data-scope="friends">Friends</button><button type="button" data-scope="all">Everyone</button></div>
+ </div>
+ <p class="scopenote" id="scopeNote" hidden></p>
+
+ <div class="rkgrid">
+  <div>
+   <section id="vDay" aria-labelledby="dayLabel">
+    <div class="daynav"><button type="button" class="ghost sq" id="prev" aria-label="Previous day">‹</button><h2 id="dayLabel">Today</h2><button type="button" class="ghost sq" id="next" aria-label="Next day">›</button></div>
+    <div class="gchips" role="tablist" aria-label="Games" id="gtabs"></div>
+    <div class="card board">
+     <div class="bhead"><div><h3 id="gTitle"></h3><p id="gMeta"></p></div><a class="solid btn" id="gPlay" hidden></a></div>
+     <div class="podium" id="podium"></div>
+     <ol class="rlist" id="rank"></ol>
+     <p class="note" id="rankNote"></p>
+    </div>
+    <h2 class="sub" id="winTitle">Today's winners</h2>
+    <div class="wins" id="wins"></div>
+   </section>
+
+   <section id="vMonth" hidden aria-labelledby="mTitle">
+    <div class="daynav"><button type="button" class="ghost sq" id="mPrev" aria-label="Previous month">‹</button><h2 id="mTitle"></h2><button type="button" class="ghost sq" id="mNext" aria-label="Next month">›</button></div>
+    <p class="note">One win for every game you top on a day. Ties share the win.</p>
+    <div class="champs" id="champs"></div>
+    <ol class="rlist" id="mrest"></ol>
+   </section>
+  </div>
+
+  <aside class="card side" id="post" aria-labelledby="pTitle">
+   <h2 id="pTitle">Your day</h2>
+   <div id="pSignin"><p>Join to post scores, add friends and get on the podium.</p><div class="row"><button type="button" class="solid" data-act="join">Join</button><button type="button" class="ghost" data-act="signin">Sign in</button></div></div>
+   <div id="pBuild" hidden><p>Almost there: make your beaver to start posting.</p><button type="button" class="solid" data-act="build">Make my beaver</button></div>
+   <div id="pMine" hidden>
+    <ul class="todo" id="todayList"></ul>
+    <form id="pPost">
+     <h3>Post an outside game</h3>
+     <p class="hint">Played Krillion, Spotle or Daily Tens? Paste the share text and the score is read for you. Arcade games post on their own.</p>
+     <label class="sr" for="fRaw">Paste your result</label>
+     <textarea id="fRaw" rows="4" placeholder="Paste your result here"></textarea>
+     <p class="reading" id="fRead" aria-live="polite"></p>
+     <div class="pickrow" id="fPick" hidden></div>
+     <div id="fTypeRow" hidden><label for="fType">Score</label><input id="fType" inputmode="decimal" autocomplete="off"></div>
+     <button class="solid wide" id="fGo" disabled>Post score</button>
+     <p class="msg" id="fMsg" role="status"></p>
+    </form>
+   </div>
+  </aside>
+ </div>
+
+ <section id="games" aria-labelledby="gamesTitle">
+  <h2 class="sub" id="gamesTitle">All the games</h2>
+  <div class="glist" id="glist"></div>
+  <form class="card addg" id="addg" hidden>
+   <h3>Add a game</h3>
+   <p class="hint">Any daily game with a share button works. Scores get pasted on this page.</p>
+   <div class="row"><label class="sr" for="gName">Game name</label><input id="gName" maxlength="40" placeholder="Game name"><label class="sr" for="gUrl">Link</label><input id="gUrl" placeholder="https:// link (optional)"><button class="solid">Add</button></div>
+   <p class="msg" id="gMsg" role="status"></p>
+  </form>
+  <div id="players" hidden><h2 class="sub">Players (admin)</h2><div class="glist" id="plist"></div></div>
+ </section>
+</main>
+<p class="wrap foot"><span id="liveTx"></span></p>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="api.js"></script>
+<script src="beaver.js"></script>
+<script src="scene.js"></script>
+<script src="dam.js"></script>
+<script src="rankings.js"></script>
+</body>
+</html>

@@ -1,14 +1,16 @@
-// Draws a customizable, chubby beaver as an SVG string.
-// Beaver.svg(look, {view:'full'|'head', noLog:true})
+// Draws each player's beaver as pixel art, from the look they picked.
+// Beaver.svg(look, {view:'full'|'head', noLog:true, ghost:true}) returns an SVG string.
+// Beaver.grid(look, opts) returns {w, h, px} where px[y][x] is a colour or null (for canvas drawing).
 (function () {
   const CREAM = '#fffaf0';
-  const BLUSH = '#f2a58c';
-  const GOLD = '#f8de8e';
+  const BLUSH = '#f4a3a0';
+  const GOLD = '#f6c94a';
+  const EYE = '#2b1a10';
 
   const OPTIONS = {
     type: { girl: 'Girl', boy: 'Boy' },
-    fur: { sand: '#ebcd9c', caramel: '#dcaa6c', chestnut: '#c88f5a', cocoa: '#a8764c' },
-    sweater: { none: 'transparent', blue: '#bcd4f0', cream: '#fffaf0', butter: '#f7e09c', red: '#f1a493' },
+    fur: { sand: '#e8c58f', caramel: '#d9a25f', chestnut: '#c2844c', cocoa: '#9c6b42' },
+    sweater: { none: 'transparent', blue: '#a9cdf2', cream: '#fff4e0', butter: '#f7dc8a', red: '#f19b8a' },
     pattern: { plain: 'Plain', stripes: 'Stripes', dots: 'Dots', zigzag: 'Zigzag' },
     hat: { none: 'None', bow: 'Bow', beanie: 'Beanie', cap: 'Cap', crown: 'Crown', headphones: 'Headphones', flower: 'Flower' },
     hold: { controller: 'Controller', mug: 'Mug', trophy: 'Trophy', none: 'Nothing' },
@@ -16,133 +18,171 @@
   };
   // Older saved beavers used these names; map them to the new ones.
   const LEGACY = { sweater: { navy: 'blue', white: 'cream', brown: 'butter' }, face: { round: 'sparkly', focused: 'cute' } };
-  const PATTERN_INK = { blue: CREAM, cream: '#a9c6ea', butter: CREAM, red: CREAM, none: CREAM };
+  const PATTERN_INK = { blue: CREAM, cream: '#9fc3ec', butter: CREAM, red: CREAM, none: CREAM };
   const DEFAULT = { type: 'boy', fur: 'caramel', sweater: 'none', pattern: 'plain', hat: 'none', hold: 'controller', face: 'cute' };
 
-  // mix a hex colour toward black by t (0..1)
-  const shade = (hex, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, '0')).join('');
-
-  let uid = 0;
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const toHex = (a) => '#' + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  const shade = (h, t) => toHex(hex(h).map((v) => v * (1 - t)));
+  const tint = (h, t) => toHex(hex(h).map((v) => v + (255 - v) * t));
   const pick = (group, v) => {
     if (LEGACY[group] && LEGACY[group][v]) v = LEGACY[group][v];
     return v in OPTIONS[group] ? v : DEFAULT[group];
   };
 
-  function beaverSVG(look, opts = {}) {
+  const W = 32, H = 40;
+  function grid(look, opts = {}) {
     const c = {};
     for (const k in DEFAULT) c[k] = pick(k, look && look[k]);
-    const fur = OPTIONS.fur[c.fur];
-    const dark = shade(fur, 0.3);   // paws, feet, tail, inner ears
-    const L = shade(fur, 0.48);     // soft outline in the same family
-    const sw = OPTIONS.sweater[c.sweater];
-    const swInk = PATTERN_INK[c.sweater];
-    const id = 'bv' + ++uid;
-    const W = 3.2;
-    const o = `fill="none" stroke="${L}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"`;
-    const of = (fill) => `fill="${fill}" stroke="${L}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"`;
-    const thin = (w) => `fill="none" stroke="${L}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+    const fur = OPTIONS.fur[c.fur], dark = shade(fur, 0.32), L = shade(fur, 0.62), light = tint(fur, 0.45);
+    const sw = OPTIONS.sweater[c.sweater], swInk = PATTERN_INK[c.sweater];
     const full = opts.view !== 'head';
-    // one chubby blob for head + body
-    const blob = 'M105 36 C146 36 164 62 162 96 C161 124 184 148 178 180 C172 206 142 212 105 212 C68 212 38 206 32 180 C26 148 49 124 48 96 C46 62 64 36 105 36 Z';
-    let s = '';
+    const px = Array.from({ length: H }, () => Array(W).fill(null));
+    const solid = Array.from({ length: H }, () => Array(W).fill(false));
+    const set = (x, y, col, isSolid = true) => { if (x >= 0 && y >= 0 && x < W && y < H) { px[y][x] = col; if (isSolid) solid[y][x] = true; } };
+    const inEl = (x, y, cx, cy, rx, ry) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+    const fillEl = (cx, cy, rx, ry, col, test = () => true) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inEl(x, y, cx, cy, rx, ry) && test(x, y)) set(x, y, col); };
+    // A shape with its own outline drawn over whatever is under it.
+    const shape = (cells, col, edge = L) => {
+      const k = new Set(cells.map(([x, y]) => x + ',' + y));
+      cells.forEach(([x, y]) => set(x, y, typeof col === 'function' ? col(x, y) : col));
+      cells.forEach(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy; if (!k.has(nx + ',' + ny) && solid[ny]?.[nx]) set(nx, ny, edge); }));
+    };
+    const rect = (x0, y0, x1, y1) => { const out = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) out.push([x, y]); return out; };
+    const els = (cx, cy, rx, ry, test = () => true) => { const out = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inEl(x, y, cx, cy, rx, ry) && test(x, y)) out.push([x, y]); return out; };
 
-    // tail (behind)
+    // tail, body, head, ears, feet
+    if (full) { fillEl(27.2, 27, 4.2, 6.8, dark); fillEl(27.2, 27, 4.2, 6.8, shade(fur, 0.42), (x, y) => (x + y) % 3 === 0); }
+    if (full) fillEl(15.5, 26, 10.6, 8.6, fur);
+    fillEl(15.5, 12.5, 9.4, 8.2, fur);
+    fillEl(8.2, 6.2, 2.8, 2.8, fur); fillEl(22.8, 6.2, 2.8, 2.8, fur);
+    fillEl(8.2, 6.4, 1.3, 1.3, dark); fillEl(22.8, 6.4, 1.3, 1.3, dark);
+    fillEl(15.5, 16, 4.8, 3.2, light);
     if (full) {
-      s += `<path d="M150 184 C150 150 168 116 192 116 C214 116 220 146 212 176 C204 204 176 214 156 206 Z" ${of(dark)}/>`;
-      s += `<g clip-path="url(#t${id})"><clipPath id="t${id}"><path d="M150 184 C150 150 168 116 192 116 C214 116 220 146 212 176 C204 204 176 214 156 206 Z"/></clipPath>`;
-      s += `<path d="M150 140 l70 60 M150 160 l60 50 M160 124 l60 54 M176 114 l50 44 M222 130 l-74 64 M222 154 l-60 52 M210 118 l-62 54 M190 116 l-44 40" stroke="${L}" stroke-width="1.8" opacity=".55" fill="none"/></g>`;
-    }
-    // ears
-    s += `<circle cx="64" cy="52" r="15" ${of(fur)}/><circle cx="64" cy="53" r="8" fill="${dark}"/>`;
-    s += `<circle cx="146" cy="52" r="15" ${of(fur)}/><circle cx="146" cy="53" r="8" fill="${dark}"/>`;
-    // body blob
-    s += `<path d="${blob}" fill="${fur}"/>`;
-    // sweater: the lower part of the blob
-    if (full && c.sweater !== 'none') {
-      s += `<clipPath id="${id}"><path d="${blob}"/></clipPath><g clip-path="url(#${id})">`;
-      s += `<path d="M20 140 C60 130 150 130 190 140 V230 H20 Z" fill="${sw}"/>`;
-      if (c.pattern === 'stripes') s += `<path d="M20 162 H190 M20 180 H190 M20 198 H190" stroke="${swInk}" stroke-width="6" fill="none"/>`;
-      if (c.pattern === 'dots') for (const [x, y] of [[64, 160], [92, 172], [122, 160], [150, 174], [76, 190], [108, 194], [138, 192], [52, 178]]) s += `<circle cx="${x}" cy="${y}" r="3.6" fill="${swInk}"/>`;
-      if (c.pattern === 'zigzag') s += `<path d="M30 176 l10 -9 10 9 10 -9 10 9 10 -9 10 9 10 -9 10 9 10 -9 10 9 10 -9 10 9 10 -9 10 9 10 -9" stroke="${swInk}" stroke-width="5" fill="none" stroke-linejoin="round"/>`;
-      s += `<path d="M20 140 C60 130 150 130 190 140 L190 150 C150 140 60 140 20 150 Z" fill="${sw}" stroke="${L}" stroke-width="2.4"/>`;
-      s += `</g>`;
-    }
-    s += `<path d="${blob}" ${o}/>`;
-    // tummy curve
-
-    // face
-    const dot = (x) => `<ellipse cx="${x}" cy="92" rx="5" ry="6" fill="#3e2a1e"/><circle cx="${x + 1.6}" cy="90" r="1.5" fill="#fff"/>`;
-    const big = (x) => `<ellipse cx="${x}" cy="92" rx="7" ry="8" fill="#3e2a1e"/><circle cx="${x + 2.4}" cy="88.8" r="2.8" fill="#fff"/><circle cx="${x - 2.2}" cy="95.6" r="1.4" fill="#fff"/>`;
-    const arc = (x) => `<path d="M${x - 6} 94 q6 -8 12 0" ${thin(3.2)} stroke="#3e2a1e"/>`;
-    const lid = (x) => `<path d="M${x - 6} 93 q6 5 12 0" ${thin(3.2)} stroke="#3e2a1e"/>`;
-    if (c.face === 'cute') s += dot(80) + dot(130);
-    if (c.face === 'happy') s += arc(80) + arc(130);
-    if (c.face === 'sparkly') s += big(80) + big(130) + `<path d="M160 60 v8 M156 64 h8" ${thin(2)}/>`;
-    if (c.face === 'sleepy') s += lid(80) + lid(130) + `<path d="M154 48 h7 l-7 7 h7" ${thin(2)}/>`;
-    if (c.face === 'wink') s += dot(80) + arc(130);
-    if (c.type === 'girl') s += `<path d="M73.5 88 l-4.5 -2.5 M131.5 86 l3 -4 M136.5 88 l4.5 -2.5 M78.5 86 l-3 -4" stroke="#3e2a1e" stroke-width="1.8" stroke-linecap="round" fill="none"/>`;
-    s += `<ellipse cx="66" cy="110" rx="11" ry="7" fill="${BLUSH}" opacity=".55"/><ellipse cx="144" cy="110" rx="11" ry="7" fill="${BLUSH}" opacity=".55"/>`;
-    s += `<ellipse cx="105" cy="104" rx="10" ry="7.5" fill="#3e2a1e"/><ellipse cx="102" cy="101.5" rx="3" ry="1.8" fill="#fff" opacity=".35"/>`;
-    s += `<path d="M105 111 v4 M92 115 q13 3 26 0" ${thin(2.4)}/>`;
-    s += `<path d="M96 116 h18 v13 a2.5 2.5 0 0 1 -2.5 2.5 h-13 a2.5 2.5 0 0 1 -2.5 -2.5 z M105 116 v15.5" fill="#fffaf0" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/>`;
-
-    if (full) {
-      // feet
-      s += `<path d="M48 204 c-10 -2 -10 -16 6 -16 h20 c12 0 14 16 -2 18 z M138 206 c-16 -2 -14 -18 -2 -18 h20 c16 0 16 14 6 16 z" ${of(dark)}/>`;
-      s += `<path d="M56 196 l8 4 M64 192 l8 6 M146 198 l8 -4 M140 194 l8 -6" ${thin(1.8)}/>`;
-      const paw = (x, y, r) => `<g transform="rotate(${r} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="13" ry="9" ${of(dark)}/><path d="M${x - 5} ${y + 1} l-4 5 M${x} ${y + 3} v6 M${x + 5} ${y + 1} l4 5" ${thin(1.6)}/></g>`;
-      if (c.hold === 'none') s += paw(78, 160, -20) + paw(132, 160, 20);
-      if (c.hold === 'controller') {
-        s += `<path d="M68 150 h74 c14 0 20 22 10 30 c-8 7 -17 2 -22 -6 h-46 c-5 8 -14 13 -22 6 c-10 -8 -4 -30 10 -30 z" fill="${CREAM}" stroke="${L}" stroke-width="${W}" stroke-linejoin="round"/>`;
-        s += `<path d="M72 162 h11 M77.5 156.5 v11" ${thin(3)}/><circle cx="132" cy="159" r="3.2" fill="${BLUSH}"/><circle cx="140" cy="165" r="3.2" fill="#a9c6ea"/>`;
-        s += paw(62, 164, -60) + paw(148, 164, 60);
+      if (c.sweater === 'none') fillEl(15.5, 27.5, 6.2, 5.6, light);
+      else {
+        for (let y = 22; y < H; y++) for (let x = 0; x < W; x++) if (inEl(x, y, 15.5, 26, 10.6, 8.6)) {
+          let col = y === 22 ? shade(sw, 0.12) : sw;
+          if (c.pattern === 'stripes' && (y === 25 || y === 28 || y === 31)) col = swInk;
+          if (c.pattern === 'zigzag' && ((y === 27 && x % 4 === 1) || (y === 28 && x % 2 === 0) || (y === 29 && x % 4 === 3))) col = swInk;
+          set(x, y, col);
+        }
+        if (c.pattern === 'dots') for (const [x, y] of [[9, 25], [13, 27], [18, 25], [22, 27], [11, 30], [16, 31], [20, 30], [7, 28], [24, 30]]) if (solid[y][x]) set(x, y, swInk);
       }
-      if (c.hold === 'mug') {
-        s += `<path d="M62 152 h-8 a9 9 0 0 0 0 18 h8" ${o}/><rect x="62" y="140" width="36" height="40" rx="8" ${of(CREAM)}/>`;
-        s += `<path d="M72 160 c0 -6 8 -6 8 0 c0 -6 8 -6 8 0 c0 5 -8 9 -8 9 c0 0 -8 -4 -8 -9z" fill="${BLUSH}"/>`;
-        s += `<path d="M72 134 q-5 -6 0 -11 M86 134 q-5 -6 0 -11" ${thin(2.4)}/>`;
-        s += paw(100, 164, 30) + paw(132, 160, 20);
-      }
-      if (c.hold === 'trophy') {
-        s += `<path d="M86 146 h-8 a8 8 0 0 0 4 16 M124 146 h8 a8 8 0 0 1 -4 16" ${thin(3)}/>`;
-        s += `<path d="M86 142 h38 v14 a19 19 0 0 1 -38 0 z" ${of(GOLD)}/><path d="M105 175 v6 M95 182 h20 l2 8 h-24 z" ${of(GOLD)}/>`;
-        s += `<path d="M105 150 l2.5 5 5.5 .8 -4 3.9 1 5.5 -5 -2.6 -5 2.6 1 -5.5 -4 -3.9 5.5 -.8z" fill="#fffaf0"/>`;
-        s += paw(80, 164, -30) + paw(130, 164, 30);
-      }
+      fillEl(10.5, 34.2, 3.2, 1.5, dark); fillEl(20.5, 34.2, 3.2, 1.5, dark);
     }
 
-    // extras (head top is around y 34, centred at 105)
+    // hats and extras
+    const bc = c.sweater === 'none' ? '#a9cdf2' : sw;
     if (c.hat === 'bow') {
-      const bc = c.sweater === 'red' ? '#bcd4f0' : '#f1a493';
-      s += `<path d="M132 42 L112 28 C107 37 107 48 112 55 Z M132 42 L152 28 C157 37 157 48 152 55 Z" ${of(bc)}/><circle cx="132" cy="42" r="6.5" ${of(bc)}/>`;
+      const col = c.sweater === 'red' ? '#a9cdf2' : '#f19b8a', cells = [];
+      for (let d = 1; d <= 3; d++) for (let y = 4 - Math.min(d, 2); y <= 4 + Math.min(d, 2); y++) cells.push([21 - d, y], [21 + d, y]);
+      cells.push([21, 3], [21, 4], [21, 5]);
+      shape(cells, (x) => (x === 21 ? shade(col, 0.15) : col));
     }
     if (c.hat === 'beanie') {
-      const bc = c.sweater === 'none' ? '#bcd4f0' : sw;
-      s += `<path d="M50 72 C46 22 164 22 160 72 Z" ${of(bc)}/><path d="M48 64 C84 74 126 74 162 64 L162 78 C126 88 84 88 48 78 Z" ${of(bc)}/>`;
-      s += `<path d="M62 72 v10 M78 75 v10 M94 76 v10 M110 76 v10 M126 75 v10 M142 72 v10" ${thin(2.4)}/><circle cx="105" cy="22" r="10" ${of(CREAM)}/>`;
+      shape([...els(15.5, 10, 9.8, 7.5, (x, y) => y <= 9), ...rect(6, 8, 25, 9)], (x, y) => (y >= 8 && x % 2 === 0 ? shade(bc, 0.14) : bc));
+      shape(els(15.5, 2, 1.8, 1.8), CREAM);
     }
     if (c.hat === 'cap') {
-      const bc = c.sweater === 'none' ? '#bcd4f0' : sw;
-      s += `<path d="M54 64 C54 20 156 20 156 64 Z" ${of(bc)}/><path d="M130 60 C156 54 182 60 184 70 C162 72 142 70 126 66 Z" ${of(bc)}/><circle cx="105" cy="24" r="4.5" ${of(CREAM)}/>`;
+      shape([...els(15.5, 10, 9, 7.2, (x, y) => y <= 8), ...rect(20, 8, 29, 9)], (x, y) => (x >= 22 && y >= 8 ? shade(bc, 0.14) : bc));
+      set(15, 3, CREAM); set(16, 3, CREAM);
     }
     if (c.hat === 'crown') {
-      s += `<path d="M76 50 L78 18 L93 34 L105 12 L117 34 L132 18 L134 50 Z" ${of(GOLD)}/><circle cx="105" cy="39" r="4" fill="${BLUSH}"/><circle cx="86" cy="43" r="2.8" fill="#a9c6ea"/><circle cx="124" cy="43" r="2.8" fill="#a9c6ea"/>`;
+      const cells = rect(10, 4, 21, 6);
+      for (const sx of [10, 15, 20]) for (let y = 1; y <= 3; y++) cells.push([sx, y], [sx + 1, y]);
+      cells.push([12, 3], [13, 3], [17, 3], [18, 3]);
+      shape(cells, GOLD);
+      set(15, 5, BLUSH); set(16, 5, BLUSH); set(12, 5, '#9fc3ec'); set(19, 5, '#9fc3ec');
     }
     if (c.hat === 'headphones') {
-      const bc = c.sweater === 'none' ? '#bcd4f0' : sw;
-      s += `<path d="M48 84 C42 18 168 18 162 84" fill="none" stroke="${L}" stroke-width="7" stroke-linecap="round"/>`;
-      s += `<rect x="36" y="70" width="18" height="30" rx="9" ${of(bc)}/><rect x="156" y="70" width="18" height="30" rx="9" ${of(bc)}/>`;
+      els(15.5, 12, 11.2, 10.2, (x, y) => y <= 7 && !inEl(x, y, 15.5, 12, 9.9, 8.9)).forEach(([x, y]) => set(x, y, '#5a5f73'));
+      shape([...rect(3, 9, 6, 15), ...rect(25, 9, 28, 15)], bc);
     }
     if (c.hat === 'flower') {
-      for (const [x, y] of [[136, 32], [147, 39], [143, 52], [129, 52], [125, 39]]) s += `<circle cx="${x}" cy="${y}" r="7.5" ${of(BLUSH)}/>`;
-      s += `<circle cx="136" cy="43" r="5.5" ${of(GOLD)}/>`;
+      shape([[22, 2], [23, 2], [20, 4], [20, 5], [25, 4], [25, 5], [22, 7], [23, 7], [21, 3], [24, 3], [21, 6], [24, 6], ...rect(21, 4, 24, 5), [22, 3], [23, 3], [22, 6], [23, 6]], BLUSH);
+      for (const [x, y] of [[22, 4], [23, 4], [22, 5], [23, 5]]) set(x, y, GOLD);
     }
 
-    if (full && !opts.noLog) {
-      s += `<path d="M14 214 H196 a11 11 0 0 1 0 22 H14 a11 11 0 0 1 0 -22 z" ${of('#e6c8a0')}/><circle cx="196" cy="225" r="5" ${o}/><path d="M40 220 h40 M120 231 h44" ${thin(2.4)}/>`;
+    // what they're holding
+    if (full) {
+      const paw = (x, y) => shape(rect(x, y, x + 1, y + 1), dark);
+      if (c.hold === 'none') { paw(10, 24); paw(20, 24); }
+      if (c.hold === 'controller') {
+        const cells = rect(8, 24, 23, 27).filter(([x, y]) => !((x === 8 || x === 23) && y === 24));
+        cells.push(...rect(8, 28, 10, 28), ...rect(21, 28, 23, 28));
+        shape(cells, CREAM);
+        for (const [x, y] of [[11, 25], [10, 26], [11, 26], [12, 26], [11, 27]]) set(x, y, '#5a5f73');
+        set(20, 25, BLUSH); set(21, 26, '#9fc3ec');
+        paw(6, 26); paw(24, 26);
+      }
+      if (c.hold === 'mug') {
+        shape(rect(9, 22, 15, 28), CREAM);
+        for (const [x, y] of [[7, 24], [7, 25], [7, 26], [8, 23], [8, 27]]) set(x, y, L);
+        for (const [x, y] of [[11, 24], [13, 24], [11, 25], [12, 25], [13, 25], [12, 26]]) set(x, y, BLUSH);
+        paw(16, 25); paw(16, 22);
+      }
+      if (c.hold === 'trophy') {
+        shape([...rect(12, 22, 19, 24), ...rect(13, 25, 18, 25), ...rect(14, 26, 17, 26), [15, 27], [16, 27], ...rect(13, 28, 18, 29)], GOLD);
+        for (const [x, y] of [[11, 23], [10, 23], [20, 23], [21, 23]]) set(x, y, L);
+        set(15, 23, CREAM); set(16, 23, CREAM);
+        paw(9, 25); paw(21, 25);
+      }
     }
-    const vb = !full ? '30 6 150 136' : opts.noLog ? '22 4 200 214' : '0 0 222 240';
-    return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}</svg>`;
+
+    // outer outline: every empty cell touching the beaver
+    const snap = solid.map((r) => r.slice());
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!snap[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => snap[y + dy]?.[x + dx])) set(x, y, L);
+
+    // face
+    const eye = (x, y) => { set(x, y, EYE); set(x + 1, y, EYE); set(x, y + 1, EYE); set(x + 1, y + 1, EYE); set(x + 1, y, '#ffffff'); };
+    const arc = (x, y) => { set(x - 1, y + 1, EYE); set(x, y, EYE); set(x + 1, y, EYE); set(x + 2, y + 1, EYE); };
+    const big = (x, y) => { for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) set(x + dx, y + dy, EYE); set(x + 2, y, '#ffffff'); set(x, y + 2, '#ffffff'); };
+    const shut = (x, y) => { for (let i = -1; i <= 2; i++) set(x + i, y + 1, EYE); };
+    if (c.face === 'cute') { eye(11, 11); eye(19, 11); }
+    if (c.face === 'happy') { arc(11, 11); arc(19, 11); }
+    if (c.face === 'sparkly') { big(10, 10); big(19, 10); for (const [x, y] of [[27, 2], [27, 4], [26, 3], [28, 3]]) set(x, y, GOLD); set(27, 3, '#ffffff'); }
+    if (c.face === 'sleepy') { shut(11, 11); shut(19, 11); for (const [x, y] of [[26, 2], [27, 2], [28, 2], [27, 3], [26, 4], [27, 4], [28, 4]]) set(x, y, L); }
+    if (c.face === 'wink') { eye(11, 11); arc(19, 11); }
+    if (c.type === 'girl') { set(10, 10, EYE); set(21, 10, EYE); }
+    set(9, 14, BLUSH); set(10, 14, BLUSH); set(21, 14, BLUSH); set(22, 14, BLUSH);
+    // nose, mouth, buck teeth
+    set(14, 14, EYE); set(15, 14, EYE); set(16, 14, EYE); set(17, 14, EYE); set(15, 13, EYE); set(16, 13, EYE);
+    set(13, 15, L); set(18, 15, L);
+    set(15, 15, '#ffffff'); set(16, 15, '#ffffff'); set(15, 16, '#ffffff'); set(16, 16, '#ffffff');
+    set(14, 15, L); set(14, 16, L); set(17, 15, L); set(17, 16, L); set(15, 17, L); set(16, 17, L);
+
+    // a log to stand on
+    if (full && !opts.noLog) {
+      for (let y = 36; y <= 39; y++) for (let x = 1; x <= 30; x++) set(x, y, y === 36 || y === 39 || x === 1 ? '#5c3a1e' : y === 37 ? '#c08a52' : '#a0703f');
+      for (const [x, y] of [[28, 37], [29, 37], [28, 38], [29, 38]]) set(x, y, '#e2b98a');
+      for (const x of [6, 7, 8, 16, 17, 18]) set(x, 38, '#7a5230');
+    }
+    const box = !full ? [3, 0, 26, 21] : opts.noLog ? [0, 0, 32, 36] : [0, 0, 32, 40];
+    const out = [];
+    for (let y = box[1]; y < box[1] + box[3]; y++) out.push(px[y].slice(box[0], box[0] + box[2]));
+    return { w: box[2], h: box[3], px: out };
+  }
+
+  function beaverSVG(look, opts = {}) {
+    const g = grid(look, opts);
+    let s = '';
+    g.px.forEach((row, y) => {
+      for (let x = 0; x < row.length;) {
+        const col = row[x]; let n = 1;
+        while (x + n < row.length && row[x + n] === col) n++;
+        if (col) s += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${col}"/>`;
+        x += n;
+      }
+    });
+    return `<svg viewBox="0 0 ${g.w} ${g.h}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" aria-hidden="true"${opts.ghost ? ' opacity=".3"' : ''}>${s}</svg>`;
+  }
+
+  // Draw a beaver onto a canvas at (x, y), one canvas pixel per beaver pixel.
+  function draw(ctx, look, x, y, opts = {}) {
+    const g = grid(look, opts);
+    g.px.forEach((row, j) => row.forEach((col, i) => { if (col) { ctx.fillStyle = col; ctx.fillRect(x + i, y + j, 1, 1); } }));
+    return g;
   }
 
   function randomLook() {
@@ -150,5 +190,5 @@
     return { type: r('type'), fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face') };
   }
 
-  window.Beaver = { svg: beaverSVG, OPTIONS, DEFAULT, random: randomLook };
+  window.Beaver = { svg: beaverSVG, grid, draw, OPTIONS, DEFAULT, random: randomLook };
 })();

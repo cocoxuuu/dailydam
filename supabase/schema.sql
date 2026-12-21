@@ -42,6 +42,16 @@ create table if not exists public.scores (
 );
 create index if not exists scores_day on public.scores (day);
 
+-- Friends. A row is a request from user_id to friend_id; it becomes a friendship once accepted.
+create table if not exists public.friends (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  friend_id uuid not null references public.profiles (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, friend_id),
+  check (user_id <> friend_id)
+);
+
 -- Is the signed-in person an admin?
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -51,10 +61,11 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.games enable row level security;
 alter table public.scores enable row level security;
+alter table public.friends enable row level security;
 
 -- Start the rules fresh each run, so re-running never fails and never leaves old rules behind.
 do $$ declare p record; begin
-  for p in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores') loop
+  for p in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends') loop
     execute format('drop policy %I on public.%I', p.policyname, p.tablename);
   end loop;
 end $$;
@@ -86,6 +97,24 @@ create policy "post own score" on public.scores for insert to authenticated
 create policy "undo own or admin" on public.scores for delete to authenticated
   using ((user_id = auth.uid() and created_at > now() - interval '10 minutes') or public.is_admin());
 
+-- Friends: you see only your own requests and friendships. You send requests as yourself,
+-- only the person asked can accept, and either side can remove one.
+create policy "see own friends" on public.friends for select to authenticated using (auth.uid() in (user_id, friend_id));
+create policy "send request" on public.friends for insert to authenticated with check (user_id = auth.uid() and status = 'pending');
+create policy "accept request" on public.friends for update to authenticated using (friend_id = auth.uid()) with check (friend_id = auth.uid() and status = 'accepted');
+create policy "remove friend" on public.friends for delete to authenticated using (auth.uid() in (user_id, friend_id));
+
+-- Opening a friend's invite link makes you friends straight away.
+create or replace function public.accept_invite(inviter uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or inviter is null or inviter = auth.uid() then return; end if;
+  if not exists (select 1 from public.profiles where id = auth.uid()) or not exists (select 1 from public.profiles where id = inviter) then return; end if;
+  delete from public.friends where user_id = auth.uid() and friend_id = inviter;
+  insert into public.friends (user_id, friend_id, status) values (inviter, auth.uid(), 'accepted')
+    on conflict (user_id, friend_id) do update set status = 'accepted';
+end $$;
+
 -- Table access for the website. Newer Supabase projects don't grant this
 -- automatically; the rules above still decide what each person may do.
 grant usage on schema public to anon, authenticated;
@@ -94,6 +123,10 @@ grant delete on public.profiles to authenticated;
 grant insert (id, name, kind, url, sort), update (name, kind, url, sort), delete on public.games to authenticated;
 grant insert (user_id, game_id, day, score, raw), delete on public.scores to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
+grant select, delete on public.friends to authenticated;
+grant insert (user_id, friend_id), update (status) on public.friends to authenticated;
+revoke execute on function public.accept_invite(uuid) from public, anon;
+grant execute on function public.accept_invite(uuid) to authenticated;
 
 -- If an older profiles table has extra required columns, let them be empty.
 do $$ declare col text; begin
@@ -109,7 +142,7 @@ do $$ declare t text; begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     create publication supabase_realtime;
   end if;
-  foreach t in array array['profiles', 'games', 'scores'] loop
+  foreach t in array array['profiles', 'games', 'scores', 'friends'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
@@ -128,8 +161,8 @@ insert into public.games (id, name, kind, url, sort) values
   ('top-5', 'Top 5', 'points', '', 6)
 on conflict (id) do nothing;
 
--- Quick check: should show games 7, rules 11, live_tables 3.
+-- Quick check: should show games 7, rules 15, live_tables 4.
 select
   (select count(*) from public.games) as games,
-  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores')) as rules,
-  (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores')) as live_tables;
+  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as rules,
+  (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as live_tables;

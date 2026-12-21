@@ -434,85 +434,8 @@ function top5() {
   draw(); if (done) finish();
 }
 
-/* ---------- pixel art ---------- */
-function pxDraw(cv, rows, pal, s = 1) {
-  const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
-  cv.width = w * s; cv.height = h * s;
-  const c = cv.getContext('2d');
-  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { c.fillStyle = pal[ch]; c.fillRect(x * s, y * s, s, s); } }));
-}
-const BEAVER = [
-  '...dd........dd...',
-  '..dbbd......dbbd..',
-  '..dbbbdddddddbbd..',
-  '...dbbbbbbbbbbd...',
-  '..dbbbbbbbbbbbbd..',
-  '.dbbkkbbbbbbkkbbd.',
-  '.dbbkwbbbbbbkwbbd.',
-  '.dbbbbbbbbbbbbbbd.',
-  '.dbbbttttttttbbbd.',
-  '.dbbttttnnttttbbd.',
-  '..dbbttttttttbbd..',
-  '..dbbbttwwttbbbd..',
-  '...dbbbbwwbbbbd...',
-  '..dbbbbbbbbbbbbd..',
-  '.dbbbttttttttbbbd.',
-  'dbbbttttttttttbbbd',
-  'dbbbttttttttttbbbdlll',
-  'dbbbbttttttttbbbbdllll',
-  '.ddbbbbbbbbbbbbddlllll',
-  '...ddbb....bbdd..llll.',
-];
-const BPAL = { d: '#3b210e', b: '#9a6232', t: '#d9a96d', k: '#111', w: '#fff', n: '#2a160a', l: '#5c3a1e' };
-const ICONS = {
-  word: [['gggggggggggg', 'gGGGGGGGGGGg', 'gGwGGGGGGwGg', 'gGwGGGGGGwGg', 'gGwGGwwGGwGg', 'gGwGGwwGGwGg', 'gGwGwGGwGwGg', 'gGwwGGGGwwGg', 'gGwGGGGGGwGg', 'gGGGGGGGGGGg', 'gggggggggggg'], { g: '#1f7a4f', G: '#3fbf7f', w: '#fff' }],
-  _rare: [['............', '.....dddd...', '...ddbbbbdd.', '..dbbb..bbbd', '.dbbb....rRd', '.dbbbb..rRRd', 'dbbbbbbbrRrd', 'dbbbbbbbrRRd', '.dbbbbbbbrd.', '..ddddddddd.'], { d: '#4a2a12', b: '#9a6232', r: '#d9a96d', R: '#b98245' }],
-  branch: [['.........gg.', '........gGGg', '.....b.gGGg.', '....b...gg..', '...b.b......', '..b...b.gg..', '.b.....bGGg.', 'b.......gg..', 'b...........', '.b..........'], { b: '#9a6232', g: '#1f7a4f', G: '#5ccf8f' }],
-  reel: [['wkwkwkwkwkw.', 'kwkwkwkwkwk.', '.k........k.', 'wwwwwwwwwww.', 'wkkkkkkkkkw.', 'wkkrrrrkkkw.', 'wkkrrrrkkkw.', 'wkkkkkkkkkw.', 'wwwwwwwwwww.'], { w: '#eef5f2', k: '#1a2a30', r: '#e2604b' }],
-  top5: [['.yyyyyyyyy..', 'yyYYYYYYYyy.', 'y.YYYYYYY.y.', 'y.YYYYYYY.y.', '.yyYYYYYyy..', '...YYYYY....', '....YYY.....', '.....Y......', '....yyy.....', '...yyyyy....'], { y: '#b9772a', Y: '#f0c34a' }],
-};
-function startScene(cv) {
-  let timer = null;
-  function build() {
-    clearInterval(timer);
-    const H = 150, O = 30, W = Math.max(150, Math.round(H * (cv.clientWidth || 1000) / (cv.clientHeight || 400)));
-    cv.width = W; cv.height = H;
-    const c = cv.getContext('2d'), R = rng(7);
-    const sky = ['#a9c8f0', '#b7c9f2', '#c8c6ef', '#d9c2ea', '#ecc3e0', '#f7c7d2', '#fcd0c2', '#fedbb8', '#ffe8bd'];
-    const clouds = Array.from({ length: Math.ceil(W / 40) }, () => ({ x: R() * W, y: 3 + R() * 10, w: 14 + R() * 22 }));
-    const trees = Array.from({ length: Math.ceil(W / 8) }, (_, i) => ({ x: i * 9 + R() * 6 - 4, h: 9 + R() * 13 }));
-    const hills = (x) => O + 58 - 6 * Math.sin(x / 23) - 3 * Math.sin(x / 9 + 1);
-    const logs = []; for (let row = 0; row < 3; row++) for (let x = -10 + row * 7; x < W; x += 22 + R() * 6) logs.push({ x, y: O + 74 + row * 5, w: 18 + R() * 8 });
-    const beaver = document.createElement('canvas'); pxDraw(beaver, BEAVER, BPAL);
-    const sx = Math.round(W * 0.76), bx = Math.round(W * 0.12);
-    let t = 0;
-    function frame() {
-      const horizon = O + 66;
-      for (let y = 0; y < horizon; y++) { c.fillStyle = sky[Math.min(sky.length - 1, Math.floor((y / horizon) * sky.length))]; c.fillRect(0, y, W, 1); }
-      c.fillStyle = '#fff6d6'; for (let dy = -9; dy <= 9; dy++) { const hw = Math.round(Math.sqrt(81 - dy * dy)); c.fillRect(sx - hw, O + 52 + dy, hw * 2, 1); }
-      c.fillStyle = '#ffffff';
-      clouds.forEach((k) => { const x = ((k.x + t * 0.05) % (W + 40)) - 30; c.fillRect(x, k.y, k.w, 3); c.fillRect(x + 4, k.y - 2, k.w - 10, 2); c.fillRect(x + 2, k.y + 3, k.w - 4, 1); });
-      c.fillStyle = '#c3a9d9'; for (let x = 0; x < W; x++) c.fillRect(x, hills(x), 1, horizon + 4 - hills(x));
-      c.fillStyle = '#5f9c8a';
-      trees.forEach((tr) => { for (let i = 0; i < tr.h; i++) { const hw = Math.floor((i / tr.h) * 4) + 1; c.fillRect(tr.x - hw, O + 68 - tr.h + i, hw * 2 + 1, 1); } });
-      for (let y = O + 66; y < O + 76; y++) { c.fillStyle = y % 3 ? '#8fd3dc' : '#a8e1e6'; c.fillRect(0, y, W, 1); }
-      c.fillStyle = '#ffffffaa'; c.fillRect(sx - 12 + Math.sin(t / 9) * 2, O + 68, 22, 1); c.fillRect(sx - 8, O + 71, 14, 1);
-      logs.forEach((l) => { c.fillStyle = '#4a2a12'; c.fillRect(l.x, l.y, l.w, 5); c.fillStyle = '#8b5328'; c.fillRect(l.x, l.y + 1, l.w, 3); c.fillStyle = '#a86a35'; c.fillRect(l.x + 1, l.y + 1, l.w - 3, 1); c.fillStyle = '#d9a066'; c.fillRect(l.x + l.w - 2, l.y + 1, 2, 3); });
-      c.fillStyle = '#6dbb6a'; for (let x = 3; x < W; x += 13) c.fillRect(x, O + 73, 2, 1);
-      for (let y = O + 89; y < H; y++) { c.fillStyle = y < O + 92 ? '#5fb9c8' : y % 4 === 0 ? '#3f93a6' : '#3a8a9e'; c.fillRect(0, y, W, 1); }
-      c.fillStyle = '#dff6f7';
-      for (let x = 0; x < W; x += 3) if ((x * 7 + Math.floor(t / 2)) % 5 < 2) c.fillRect(x, O + 89 + ((x + Math.floor(t / 3)) % 3), 2, 1);
-      c.fillStyle = '#ffffff55';
-      for (let i = 0; i < W / 14; i++) { const x = ((i * 37 + t * 0.6) % (W + 20)) - 10, y = O + 95 + ((i * 13) % 22); c.fillRect(x, y, 6, 1); }
-      c.drawImage(beaver, bx, O + 56);
-      t++;
-    }
-    frame();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(frame, 110);
-  }
-  build();
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 200); });
-}
+const { pxDraw, ICONS } = window.Scene;
+
 /* ---------- Daily Dam connection ---------- */
 // Each arcade game is a game on the Daily Dam board. Scores: Dam Word and Reel = guesses used
 // (a miss counts as one more than allowed), Branch Out = mistakes (4 = ran out), Top 5 = answers found.
@@ -522,53 +445,109 @@ const BOARD = {
   reel: { id: 'reel', name: 'Reel', kind: 'tries' },
   top5: { id: 'top-5', name: 'Top 5', kind: 'points' },
 };
-let me = null, profile = null, boardGames = [], posted = {};
-async function refresh() {
-  try {
-    const r = await api.load({ profiles: true, games: true, scores: true });
-    me = api.userId();
-    profile = r.profiles.find((p) => p.id === me) || null;
-    boardGames = r.games;
-    posted = {};
-    r.scores.filter((x) => x.uid === me && x.date === DATE).forEach((x) => (posted[x.game] = x.score));
-    // The first time an admin opens the arcade, its games are added to the board.
-    if (profile && profile.admin) {
-      let sort = Math.max(0, ...boardGames.map((g) => g.sort || 0));
-      for (const g of Object.values(BOARD)) {
-        if (boardGames.some((x) => x.id === g.id)) continue;
-        const row = { ...g, url: '', sort: ++sort };
-        try { await api.addGame(row); boardGames.push(row); } catch (e) { console.warn('Could not add', g.id, e); }
-      }
+let posted = {};
+const D = window.Dam;
+let adding = false, synced = false;
+async function sync() {
+  const S = D.S, me = S.me, profile = D.myProfile();
+  posted = {};
+  S.scores.filter((x) => x.uid === me && x.date === DATE).forEach((x) => (posted[x.game] = x.score));
+  scene.setBeaver(profile ? profile.beaver : null);
+  // The first time an admin opens the arcade, its games are added to the board.
+  if (profile && profile.admin && S.loaded && !adding) {
+    adding = true;
+    let sort = Math.max(0, ...S.games.map((g) => g.sort || 0)), added = false;
+    for (const g of Object.values(BOARD)) {
+      if (S.games.some((x) => x.id === g.id)) continue;
+      try { await api.addGame({ ...g, url: '', sort: ++sort }); added = true; } catch (e) { console.warn('Could not add', g.id, e); }
     }
-  } catch (e) { console.warn('Daily Dam is not reachable', e); }
-  acct();
+    adding = false;
+    if (added) { await D.refresh({ games: true }); return; }
+  }
+  tabs();
+  // Played on another device before this page knew? Lock the game here too.
+  if (S.loaded && !synced) { synced = true; if (posted[BOARD[current].id] != null && !(store.get(current) || {}).done) show(current); }
+  if ($('saveTx') && !$('saveTx').dataset.done) saveNote();
+  friendsToday();
 }
-function acct() {
-  $('acctTx').innerHTML = me && profile ? `Playing as <b>${esc(profile.name)}</b>` : `<a href="index.html">Sign in</a> to post scores`;
+function saveNote() {
+  const el = $('saveTx'); if (!el) return;
+  if (!D.S.me) el.innerHTML = '<button type="button" class="link" data-act="join">Join</button> or <button type="button" class="link" data-act="signin">sign in</button> to put this on the board and see how your friends did.';
+  else if (!D.myProfile()) el.innerHTML = '<button type="button" class="link" data-act="build">Finish your beaver</button> to post scores.';
 }
 async function submit(key, score, raw) {
   const el = $('saveTx'); if (!el) return;
-  const id = BOARD[key].id, board = '<a href="index.html#board">See the board</a>';
-  if (!me) { el.innerHTML = '<a href="index.html">Sign in on Daily Dam</a> to put this on the leaderboard.'; return; }
-  if (!profile) { el.innerHTML = 'Finish making your beaver on <a href="index.html">Daily Dam</a> to post scores.'; return; }
-  if (posted[id] != null) { el.innerHTML = `On the Daily Dam board ✓ ${board}`; return; }
-  if (!boardGames.some((g) => g.id === id)) { el.textContent = "This game isn't on the board yet: the admin needs to open the arcade once to add it."; return; }
+  const id = BOARD[key].id, board = `<a href="rankings.html#${id}">See the rankings</a>`;
+  const S = D.S;
+  if (!S.me || !D.myProfile()) {
+    // Not signed in yet: keep the result and post it once they are.
+    store.set('pending-' + key, { score, raw }); saveNote(); return;
+  }
+  if (posted[id] != null) { el.dataset.done = 1; el.innerHTML = `On the Daily Dam board ✓ ${board}`; return; }
+  if (!S.games.some((g) => g.id === id)) { el.textContent = "This game isn't on the board yet: the admin needs to open the arcade once to add it."; return; }
   el.textContent = 'Saving to Daily Dam…';
   try {
     await api.addScore({ game: id, date: DATE, score, raw: raw.slice(0, 600) });
-    posted[id] = score; el.innerHTML = `Saved to Daily Dam ✓ ${board}`;
+    posted[id] = score; el.dataset.done = 1; el.innerHTML = `Saved to Daily Dam ✓ ${board}`;
+    await D.refresh({ scores: true });
   } catch (e) {
-    if (e.message === 'already') { posted[id] = score; el.innerHTML = `Already on the Daily Dam board ✓ ${board}`; }
-    else el.textContent = `Couldn't save (${e.message}). Copy your result and paste it on Daily Dam instead.`;
+    if (e.message === 'already') { posted[id] = score; el.dataset.done = 1; el.innerHTML = `Already on the Daily Dam board ✓ ${board}`; }
+    else el.textContent = `Couldn't save (${e.message}). Try again in a moment.`;
   }
   tabs();
 }
+// Results finished before signing in get posted once there's a beaver to post them as.
+async function postPending() {
+  if (!D.S.me || !D.myProfile()) return;
+  for (const [key, g] of Object.entries(BOARD)) {
+    const p = store.get('pending-' + key);
+    if (!p) continue;
+    store.clear('pending-' + key);
+    if (posted[g.id] != null || !D.S.games.some((x) => x.id === g.id)) continue;
+    try {
+      await api.addScore({ game: g.id, date: DATE, score: p.score, raw: String(p.raw).slice(0, 600) });
+      posted[g.id] = p.score; D.toast(`Posted your ${g.name} result.`);
+      if (key === current && $('saveTx')) { $('saveTx').dataset.done = 1; $('saveTx').innerHTML = `Saved to Daily Dam ✓ <a href="rankings.html#${g.id}">See the rankings</a>`; }
+      await D.refresh({ scores: true });
+    } catch (e) { console.warn(e); }
+  }
+}
+
+/* ---------- friends today ---------- */
+function friendsToday() {
+  const box = $('ftBody'); if (!box) return;
+  const S = D.S, who = D.circle(), mode = D.scopeName();
+  document.querySelectorAll('#ftSeg [data-scope]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.scope === mode));
+  $('ftSeg').hidden = !S.me || !D.myProfile();
+  const games = D.sortedGames();
+  const ids = new Set(S.scores.filter((x) => x.date === DATE && (!who || who.has(x.uid))).map((x) => x.uid));
+  if (who && S.me) ids.add(S.me);
+  // Best score among the people shown, per game, gets a crown.
+  const top = {}; games.forEach((g) => { const r = D.ranked(g.id, DATE, who); top[g.id] = r.filter((x) => x.rank === 1).map((x) => x.uid); });
+  const rows = [...ids].map((id) => ({ id, list: S.scores.filter((x) => x.uid === id && x.date === DATE) }))
+    .sort((a, b) => (b.id === S.me) - (a.id === S.me) || b.list.length - a.list.length || D.name(a.id).localeCompare(D.name(b.id)));
+  const order = Object.fromEntries(games.map((g, i) => [g.id, i]));
+  const html = rows.map(({ id, list }) => {
+    const chips = list.sort((a, b) => (order[a.game] ?? 99) - (order[b.game] ?? 99)).map((x) => {
+      const g = D.gById(x.game); if (!g) return '';
+      const crown = top[x.game]?.includes(id) && D.ranked(x.game, DATE, who).length > 1;
+      return `<span class="chip${crown ? ' best' : ''}">${D.gIcon(g)}<span>${esc(g.name)}</span><b>${esc(D.fmt(g, x.score))}</b>${crown ? '<i aria-label="best today">♛</i>' : ''}</span>`;
+    }).join('');
+    return `<li${id === S.me ? ' class="me"' : ''}><span class="hd">${D.head(id)}</span><span class="who"><b>${esc(id === S.me ? D.name(id) + ' (you)' : D.name(id))}</b><small>${list.length} of ${games.length} played</small></span><span class="chips">${chips || '<span class="none">Nothing yet today</span>'}</span></li>`;
+  }).join('');
+  let note = '';
+  if (!S.me) note = '<p class="ftnote">Everyone\'s scores today. <button type="button" class="link" data-act="join">Join</button> to add your friends and post your own.</p>';
+  else if (who && who.size <= 1) note = '<p class="ftnote">No friends here yet. <button type="button" class="solid sm" data-act="friends">Add friends</button></p>';
+  box.innerHTML = (html ? `<ul class="ftlist">${html}</ul>` : '<p class="ftnote">Nobody has played yet today. Be the first.</p>') + note;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('#ftSeg [data-scope]'); if (b) D.setScope(b.dataset.scope); });
+
 // Played today on another device? Then this one stays locked.
 function lockedElsewhere(key) {
   const id = BOARD[key].id, s = store.get(key);
   if (posted[id] == null || (s && s.done)) return false;
   const g = GAMES.find((x) => x[0] === key);
-  $('main').innerHTML = `<div class="ghead"><h2>${g[1]} <small>#${DAY}</small></h2></div><div class="card"><h3 style="font-size:20px">Already played today</h3><p style="color:var(--mut)">You posted ${esc(g[5](posted[id]))} from another device. New puzzle tomorrow.</p><a class="solid" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;text-decoration:none" href="index.html#board">See the board</a></div>`;
+  $('main').innerHTML = `<div class="ghead"><h2>${g[1]} <small>#${DAY}</small></h2></div><div class="card"><h3 style="font-size:20px">Already played today</h3><p style="color:var(--mut)">You posted ${esc(g[5](posted[id]))} from another device. New puzzle tomorrow.</p><a class="solid" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;text-decoration:none" href="rankings.html#${id}">See the rankings</a></div>`;
   return true;
 }
 
@@ -598,10 +577,10 @@ function show(id, scroll) {
 }
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) show(t.dataset.g, true); });
 $('dayTag').textContent = `Day #${DAY} · ` + today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-startScene($('scene'));
+const scene = window.Scene.start($('scene'));
 const fromHash = () => (Object.entries(BOARD).find(([, g]) => '#' + g.id === location.hash) || ['word'])[0];
-(async () => {
-  try { await api.init(async (what) => { if (what === 'auth') { await refresh(); tabs(); } }); } catch (e) { console.warn(e); }
-  await refresh();
-  show(fromHash());
-})();
+addEventListener('hashchange', () => { const k = fromHash(); if (k !== current) show(k, true); });
+show(fromHash());
+const update = async () => { await sync(); await postPending(); };
+D.on(update);
+D.ready.then(update);

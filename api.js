@@ -1,7 +1,7 @@
 // Data layer. Uses Supabase when config.js has keys, otherwise a demo store in this browser.
 // Every backend returns rows in the same shape:
 //   profile {id, name, beaver, admin}   game {id, name, kind, url, sort}
-//   score   {id, uid, game, date, score, raw, at}
+//   score   {id, uid, game, date, score, raw, at}   friend {from, to, status}
 (function () {
   const cfg = window.DAILY_DAM_CONFIG || {};
   const live = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
@@ -46,6 +46,7 @@
           .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => onChange('scores'))
           .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, () => onChange('games'))
           .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => onChange('profiles'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'friends' }, () => onChange('friends'))
           .subscribe((status) => onChange('status:' + status));
       },
       userId: () => (user ? user.id : null),
@@ -64,6 +65,11 @@
         if (what.profiles) r.profiles = (await fetchAll('profiles', 'id,name,beaver,is_admin')).map(normProfile);
         if (what.games) r.games = await fetchAll('games', 'id,name,kind,url,sort', 'sort');
         if (what.scores) r.scores = (await fetchAll('scores', 'id,user_id,game_id,day,score,raw,created_at', 'id')).map(normScore);
+        if (what.friends) {
+          // Before the friends table exists (schema not re-run yet) this just comes back empty.
+          if (!user) r.friends = [];
+          else { const { data, error } = await sb.from('friends').select('user_id,friend_id,status'); r.friends = error ? [] : data.map((f) => ({ from: f.user_id, to: f.friend_id, status: f.status })); }
+        }
         return r;
       },
       async saveProfile(p) {
@@ -78,6 +84,13 @@
         if (error) throw error;
       },
       async deleteScore(id) { check(await sb.from('scores').delete().eq('id', id)); },
+      async addFriend(id) { const { error } = await sb.from('friends').insert({ user_id: user.id, friend_id: id }); if (error && error.code !== '23505') throw error; },
+      async acceptFriend(id) { check(await sb.from('friends').update({ status: 'accepted' }).eq('user_id', id).eq('friend_id', user.id)); },
+      async removeFriend(id) {
+        check(await sb.from('friends').delete().eq('user_id', user.id).eq('friend_id', id));
+        check(await sb.from('friends').delete().eq('user_id', id).eq('friend_id', user.id));
+      },
+      async acceptInvite(id) { check(await sb.rpc('accept_invite', { inviter: id })); },
       async addGame(g) { check(await sb.from('games').insert(g)); },
       async updateGame(g) { check(await sb.from('games').update({ name: g.name, kind: g.kind, url: g.url }).eq('id', g.id)); },
       async deleteGame(id) { check(await sb.from('games').delete().eq('id', id)); },
@@ -114,7 +127,7 @@
         const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 3 + ((d * 5 + p.id.charCodeAt(1)) % 8) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
         scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
       }
-      return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, next: n };
+      return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, friends: [], next: n };
     }
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
     try { db = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { db = seed(); }
@@ -129,7 +142,7 @@
       async resetPassword() {},
       async setPassword() {},
       async signOut() { db.me = null; db.email = ''; changed('auth'); },
-      async load() { return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores })); },
+      async load() { db.friends = db.friends || []; return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores, friends: db.friends.filter((f) => db.me && (f.from === db.me || f.to === db.me)) })); },
       async saveProfile(p) {
         if (db.profiles.some((x) => x.id !== db.me && x.name.toLowerCase() === p.name.toLowerCase())) throw new Error('name taken');
         const ex = db.profiles.find((x) => x.id === db.me);
@@ -143,6 +156,11 @@
         changed('scores');
       },
       async deleteScore(id) { db.scores = db.scores.filter((x) => x.id !== id); changed('scores'); },
+      // In the demo the other beavers are sample players, so they accept right away.
+      async addFriend(id) { db.friends = db.friends || []; if (!db.friends.some((f) => (f.from === db.me && f.to === id) || (f.to === db.me && f.from === id))) db.friends.push({ from: db.me, to: id, status: 'accepted' }); changed('friends'); },
+      async acceptFriend(id) { const f = db.friends.find((x) => x.from === id && x.to === db.me); if (f) f.status = 'accepted'; changed('friends'); },
+      async removeFriend(id) { db.friends = db.friends.filter((f) => !((f.from === db.me && f.to === id) || (f.to === db.me && f.from === id))); changed('friends'); },
+      async acceptInvite(id) { if (id === db.me || !db.profiles.some((p) => p.id === id)) return; db.friends = (db.friends || []).filter((f) => !((f.from === db.me && f.to === id) || (f.to === db.me && f.from === id))); db.friends.push({ from: id, to: db.me, status: 'accepted' }); changed('friends'); },
       async addGame(g) { db.games.push(g); changed('games'); },
       async updateGame(g) { Object.assign(db.games.find((x) => x.id === g.id), g); changed('games'); },
       async deleteGame(id) { db.games = db.games.filter((x) => x.id !== id); db.scores = db.scores.filter((x) => x.game !== id); changed('games'); },
