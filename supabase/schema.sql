@@ -120,10 +120,15 @@ end $$;
 insert into public.games (id, name, kind, url, sort) values
   ('krillion', 'Krillion', 'points', 'https://krillion.io/', 0),
   ('spotle', 'Spotle', 'tries', 'https://spotle.movie/', 1),
-  ('daily-tens', 'Daily Tens', 'points', 'https://dailytens.com/', 2)
+  ('daily-tens', 'Daily Tens', 'points', 'https://dailytens.com/', 2),
+  -- The Daily Dam Arcade (arcade.html). An admin opening the arcade also adds these.
+  ('dam-word', 'Dam Word', 'tries', '', 3),
+  ('branch-out', 'Branch Out', 'tries', '', 4),
+  ('reel', 'Reel', 'tries', '', 5),
+  ('top-5', 'Top 5', 'points', '', 6)
 on conflict (id) do nothing;
 
--- Quick check: should show games 3, rules 11, live_tables 3.
+-- Quick check: should show games 7, rules 11, live_tables 3.
 select
   (select count(*) from public.games) as games,
   (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores')) as rules,

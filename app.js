@@ -8,6 +8,11 @@ const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new
 const todayKey = () => dkey(new Date());
 const KINDS = { points: { hi: true, word: 'Highest score wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
 const isHttps = (u) => /^https:\/\//.test(u || '');
+// Games from the Daily Dam Arcade (arcade.html) live on this site, so they link there and get their own score words.
+const ARCADE = { 'dam-word': { max: 6, word: 'Fewest guesses wins' }, 'branch-out': { word: 'Fewest mistakes wins' }, reel: { max: 8, word: 'Fewest guesses wins' }, 'top-5': { word: 'Most answers wins' } };
+const playUrl = (g) => (ARCADE[g.id] ? 'arcade.html#' + g.id : isHttps(g.url) ? g.url : '');
+const kindWord = (g) => ARCADE[g.id]?.word || KINDS[g.kind]?.word || '';
+const playLink = (g, text) => { const u = playUrl(g); return u ? `<a href="${esc(u)}"${ARCADE[g.id] ? '' : ' target="_blank" rel="noopener"'}>${text}</a>` : ''; };
 
 let games = [], scores = [], profiles = [];
 let day = todayKey(), month = todayKey().slice(0, 7), sel = null;
@@ -22,12 +27,16 @@ const sortedGames = () => [...games].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0
 const nm = (id) => (id === me ? 'You' : profile(id)?.name || 'Former player');
 const head = (id) => B.svg(profile(id)?.beaver || {}, { view: 'head' });
 // Logos for the games we know; other games show their first letter.
-const LOGOS = { krillion: ['logos/krillion.png', '#060e22'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'] };
+const LOGOS = { krillion: ['logos/krillion.png', '#060e22'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'],
+  'dam-word': ['logos/dam-word.png', '#10252d'], 'branch-out': ['logos/branch-out.png', '#10252d'], reel: ['logos/reel.png', '#10252d'], 'top-5': ['logos/top-5.png', '#10252d'] };
 const gIcon = (g) => LOGOS[g.id] ? `<img class="logo-img" src="${LOGOS[g.id][0]}" style="background:${LOGOS[g.id][1]}" alt="${esc(g.name)} logo">` : `<span class="ic">${esc(g.name.charAt(0))}</span>`;
 const isTens = (g) => g && (g.id === 'daily-tens' || /daily\s*(tens|10s)/i.test(g.name));
 const fmt = (g, v) => {
   if (!g) return String(v);
   if (isTens(g)) return v + ' correct';
+  if (g.id === 'branch-out') return v >= 4 ? 'out of mistakes' : v + (v == 1 ? ' mistake' : ' mistakes');
+  if (g.id === 'top-5') return v + ' of 5';
+  if (ARCADE[g.id]?.max && v > ARCADE[g.id].max) return 'missed (X/' + ARCADE[g.id].max + ')';
   if (g.kind === 'time') return Math.floor(v / 60) + ':' + pad(Math.round(v % 60));
   if (g.kind === 'tries') return v + (v == 1 ? ' guess' : ' guesses');
   return Number(v).toLocaleString();
@@ -67,6 +76,8 @@ function readScore(g, text) {
   const hi = KINDS[g.kind]?.hi !== false;
   // Daily Tens: every 🏆 is one right answer, every ❌ a miss.
   if (isTens(g) && /🏆/u.test(t)) return (t.match(/🏆/gu) || []).length;
+  // Branch Out: "2 mistakes", or X when you ran out.
+  if (g.id === 'branch-out') { const m = t.match(/(\d+)\s*mistakes?/i); if (m) return +m[1]; if (/\bX\b/.test(t)) return 4; }
   if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
   // "3/10" or "X/10"
   const fr = t.match(/(?:^|[^\d])(\d+|X)\s*\/\s*(\d+)(?!\d)/i);
@@ -130,8 +141,9 @@ function renderBoard() {
   }
   const rows = ranked(g.id, day);
   $('gTitle').textContent = g.name;
-  $('gPlay').hidden = !isHttps(g.url); if (isHttps(g.url)) $('gPlay').href = g.url; $('gPlay').textContent = 'Play ' + g.name + ' ↗';
-  $('gMeta').textContent = (rows.length ? rows.length + ' played · ' : '') + KINDS[g.kind].word.toLowerCase();
+  const pu = playUrl(g); $('gPlay').hidden = !pu; if (pu) $('gPlay').href = pu;
+  $('gPlay').textContent = 'Play ' + g.name + (ARCADE[g.id] ? ' →' : ' ↗'); $('gPlay').target = ARCADE[g.id] ? '_self' : '_blank';
+  $('gMeta').textContent = (rows.length ? rows.length + ' played · ' : '') + kindWord(g).toLowerCase();
   const logs = (n) => `<div class="logs">${'<div class="log"></div>'.repeat(n)}</div>`;
   const slot = (r, place) => r
     ? `<div class="slot"><div class="tagn"><span class="medal">${r.rank}</span><b>${esc(fmt(g, r.score))}</b><span>${esc(nm(r.uid))}</span></div><div class="bv">${B.svg(profile(r.uid)?.beaver || {}, { view: 'full', noLog: true })}</div>${logs(LOGS[place])}</div>`
@@ -153,7 +165,7 @@ function renderPanel() {
   $('todayList').innerHTML = sortedGames().map((g) => {
     const s = scores.find((x) => x.game === g.id && x.date === t && x.uid === me);
     const r = s && ranked(g.id, t).find((x) => x.uid === me);
-    return `<li class="${s ? 'done' : ''}"><b>${esc(g.name)}</b>${s ? `<span>${esc(fmt(g, s.score))} · #${r?.rank ?? '–'}</span>` : isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : '<span>Not yet</span>'}</li>`;
+    return `<li class="${s ? 'done' : ''}"><b>${esc(g.name)}</b>${s ? `<span>${esc(fmt(g, s.score))} · #${r?.rank ?? '–'}</span>` : playLink(g, ARCADE[g.id] ? 'Play →' : 'Play ↗') || '<span>Not yet</span>'}</li>`;
   }).join('');
   renderReading();
 }
@@ -214,7 +226,7 @@ function renderMonth() {
 
 function renderGames() {
   const admin = isAdmin();
-  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}">${gIcon(g)}<b>${esc(g.name)}</b><span>${esc(KINDS[g.kind]?.word || '')}</span><div class="row">${isHttps(g.url) ? `<a href="${esc(g.url)}">Play ↗</a>` : ''}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
+  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}">${gIcon(g)}<b>${esc(g.name)}</b><span>${esc(kindWord(g))}</span><div class="row">${playLink(g, ARCADE[g.id] ? 'Play →' : 'Play ↗')}${admin ? `<button data-edit="${esc(g.id)}">Edit</button><button data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
   $('addg').hidden = !me || !myProfile();
   $('gSignin').hidden = !!(me && myProfile());
   $('glist').hidden = !admin;
@@ -225,8 +237,10 @@ function renderGames() {
 function renderTopGames() {
   const done = new Set(me ? scores.filter((x) => x.uid === me && x.date === todayKey()).map((x) => x.game) : []);
   $('gtop').innerHTML = sortedGames().map((g) => {
-    const inner = `${gIcon(g)}<span><b>${esc(g.name)}</b><br><small>${done.has(g.id) ? '<span class="ok">Posted ✓</span>' : esc(KINDS[g.kind]?.word || '')}</small></span>`;
-    return isHttps(g.url) ? `<a class="gt" href="${esc(g.url)}" target="_blank" rel="noopener">${inner}<span aria-hidden="true">↗</span></a>` : `<span class="gt">${inner}</span>`;
+    const inner = `${gIcon(g)}<span><b>${esc(g.name)}</b><br><small>${done.has(g.id) ? '<span class="ok">Posted ✓</span>' : esc(kindWord(g))}</small></span>`;
+    const u = playUrl(g);
+    if (ARCADE[g.id]) return `<a class="gt" href="${esc(u)}">${inner}<span aria-hidden="true">→</span></a>`;
+    return u ? `<a class="gt" href="${esc(u)}" target="_blank" rel="noopener">${inner}<span aria-hidden="true">↗</span></a>` : `<span class="gt">${inner}</span>`;
   }).join('') || '<p class="note">No games yet.</p>';
 }
 

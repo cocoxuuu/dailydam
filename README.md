@@ -68,6 +68,7 @@ Admins can edit and delete games, remove any score, and remove players.
 - **Reading pasted results:** the site finds the game by its name or link in the pasted text. For the score it reads "3/10" as 3 (with "X/10", a failed round, ranking last), takes the largest number for points games, and reads times like 1:23. If it can't tell, it asks.
 - **Staying signed in:** people sign in once per device and stay signed in, because the session is saved in the browser and refreshed automatically. Leave **Authentication → Sessions → time-box** and **inactivity timeout** off so sessions never expire. A website saved to an iPhone home screen keeps its own storage, so people sign in once more there.
 - **Days:** each player's "today" follows their own clock.
+- **The arcade:** `arcade.html` has four games of our own: Dam Word, Branch Out, Reel and Top 5. Everyone gets the same puzzle each day. A finished game posts straight to the board when the player is signed in, so there's nothing to paste. The first time an admin opens the arcade, its four games are added to the board.
 
 ## Files
 
@@ -79,4 +80,6 @@ Admins can edit and delete games, remove any score, and remove players.
 | `beaver.js` | Draws every beaver from its chosen look |
 | `api.js` | Talks to Supabase, or the demo store |
 | `config.js` | Your Supabase project URL and public key |
+| `arcade.html`, `arcade.js` | The arcade page and its four games |
+| `arcade-words.js` | Word lists for Dam Word |
 | `supabase/schema.sql` | Database tables and access rules |

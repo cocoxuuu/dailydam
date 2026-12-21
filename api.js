@@ -102,10 +102,14 @@
         { id: 'krillion', name: 'Krillion', kind: 'points', url: 'https://krillion.io/', sort: 0 },
         { id: 'spotle', name: 'Spotle', kind: 'tries', url: 'https://spotle.movie/', sort: 1 },
         { id: 'daily-tens', name: 'Daily Tens', kind: 'points', url: 'https://dailytens.com/', sort: 2 },
+        { id: 'dam-word', name: 'Dam Word', kind: 'tries', url: '', sort: 3 },
+        { id: 'branch-out', name: 'Branch Out', kind: 'tries', url: '', sort: 4 },
+        { id: 'reel', name: 'Reel', kind: 'tries', url: '', sort: 5 },
+        { id: 'top-5', name: 'Top 5', kind: 'points', url: '', sort: 6 },
       ];
       const scores = [];
       let n = 1;
-      for (let d = 0; d < 20; d++) for (const p of players) for (const g of games) {
+      for (let d = 0; d < 20; d++) for (const p of players) for (const g of games.slice(0, 3)) {
         if ((d + p.id.length + g.sort) % 4 === 0 && d === 0 && p.id === 'p3') continue;
         const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 3 + ((d * 5 + p.id.charCodeAt(1)) % 8) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
         scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
