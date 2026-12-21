@@ -52,6 +52,15 @@ create table if not exists public.friends (
   check (user_id <> friend_id)
 );
 
+-- Outfits each player has bought in the Dressing Room with the logs they earned.
+create table if not exists public.wardrobe (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  item text not null check (char_length(item) between 3 and 40),
+  price int not null check (price between 0 and 1000),
+  created_at timestamptz not null default now(),
+  primary key (user_id, item)
+);
+
 -- Is the signed-in person an admin?
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -62,10 +71,11 @@ alter table public.profiles enable row level security;
 alter table public.games enable row level security;
 alter table public.scores enable row level security;
 alter table public.friends enable row level security;
+alter table public.wardrobe enable row level security;
 
 -- Start the rules fresh each run, so re-running never fails and never leaves old rules behind.
 do $$ declare p record; begin
-  for p in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends') loop
+  for p in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends', 'wardrobe') loop
     execute format('drop policy %I on public.%I', p.policyname, p.tablename);
   end loop;
 end $$;
@@ -104,6 +114,10 @@ create policy "send request" on public.friends for insert to authenticated with 
 create policy "accept request" on public.friends for update to authenticated using (friend_id = auth.uid()) with check (friend_id = auth.uid() and status = 'accepted');
 create policy "remove friend" on public.friends for delete to authenticated using (auth.uid() in (user_id, friend_id));
 
+-- Wardrobe: you see and add only your own outfits. Nothing is ever taken back.
+create policy "see own wardrobe" on public.wardrobe for select to authenticated using (user_id = auth.uid());
+create policy "buy outfit" on public.wardrobe for insert to authenticated with check (user_id = auth.uid());
+
 -- Opening a friend's invite link makes you friends straight away.
 create or replace function public.accept_invite(inviter uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -124,6 +138,7 @@ grant insert (id, name, kind, url, sort), update (name, kind, url, sort), delete
 grant insert (user_id, game_id, day, score, raw), delete on public.scores to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant select, delete on public.friends to authenticated;
+grant select, insert on public.wardrobe to authenticated;
 grant insert (user_id, friend_id), update (status) on public.friends to authenticated;
 revoke execute on function public.accept_invite(uuid) from public, anon;
 grant execute on function public.accept_invite(uuid) to authenticated;
@@ -162,8 +177,8 @@ on conflict (id) do nothing;
 update public.games set name = 'Connect the Logs' where id = 'branch-out' and name = 'Branch Out';
 update public.games set name = 'Movie Night' where id = 'reel' and name = 'Reel';
 
--- Quick check: should show games 4, rules 15, live_tables 4.
+-- Quick check: should show games 4, rules 17, live_tables 4.
 select
   (select count(*) from public.games where id in ('dam-word', 'branch-out', 'reel', 'top-5')) as games,
-  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as rules,
+  (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends', 'wardrobe')) as rules,
   (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as live_tables;

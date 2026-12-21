@@ -610,7 +610,10 @@ async function submit(key, score, raw) {
   el.textContent = 'Saving to Daily Dam…';
   try {
     await api.addScore({ game: id, date: DATE, score, raw: raw.slice(0, 600) });
-    posted[id] = score; el.dataset.done = 1; el.innerHTML = `Saved to Daily Dam ✓ ${board}`;
+    posted[id] = score; el.dataset.done = 1;
+    const n = D.logsFor(id, score);
+    el.innerHTML = `Saved to Daily Dam ✓ <span class="earned">${D.LOGICON} +${n} ${n === 1 ? 'log' : 'logs'}</span> ${board}`;
+    D.toast(`+${n} ${n === 1 ? 'log' : 'logs'} for the Dressing Room`);
     await D.refresh({ scores: true });
   } catch (e) {
     if (e.message === 'already') { posted[id] = score; el.dataset.done = 1; el.innerHTML = `Already on the Daily Dam board ✓ ${board}`; }
@@ -628,7 +631,7 @@ async function postPending() {
     if (posted[g.id] != null || !D.S.games.some((x) => x.id === g.id)) continue;
     try {
       await api.addScore({ game: g.id, date: DATE, score: p.score, raw: String(p.raw).slice(0, 600) });
-      posted[g.id] = p.score; D.toast(`Posted your ${g.name} result.`);
+      posted[g.id] = p.score; const n = D.logsFor(g.id, p.score); D.toast(`Posted your ${g.name} result: +${n} ${n === 1 ? 'log' : 'logs'}`);
       if (key === current && $('saveTx')) { $('saveTx').dataset.done = 1; $('saveTx').innerHTML = `Saved to Daily Dam ✓ <a href="rankings.html#${g.id}">See the rankings</a>`; }
       await D.refresh({ scores: true });
     } catch (e) { console.warn(e); }

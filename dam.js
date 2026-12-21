@@ -52,7 +52,58 @@
   const scopeName = () => (circle() ? 'friends' : 'all');
   function setScope(v) { scope = v; try { localStorage.setItem('dd-scope', v); } catch (e) {} emit({ scope: true }); }
 
-  const S = { me: null, profiles: [], games: [], scores: [], friends: [], loaded: false, live: '' };
+  const S = { me: null, profiles: [], games: [], scores: [], friends: [], wardrobe: [], loaded: false, live: '' };
+
+  /* ---------- logs: earned by playing, spent in the Dressing Room ---------- */
+  // Each finished game: 1 log, +1 for a solid result, +1 more for a great one (3 at most).
+  // Best score of the day in a game, once the day is over and 2+ beavers played it: +3 more.
+  // Every new beaver also starts with a welcome gift.
+  const WELCOME = 5, CROWN = 3;
+  function logsFor(game, v) {
+    if (game === 'dam-word') return v > 6 ? 1 : v <= 3 ? 3 : 2;
+    if (game === 'branch-out') return v >= 4 ? 1 : v === 0 ? 3 : 2;
+    if (game === 'reel') return v > 8 ? 1 : v <= 3 ? 3 : 2;
+    if (game === 'top-5') return v >= 5 ? 3 : v >= 3 ? 2 : 1;
+    return 1;
+  }
+  const logWhy = (game, v) => {
+    const n = logsFor(game, v);
+    return n === 3 ? 'great result' : n === 2 ? (game === 'top-5' ? '3 or more found' : 'solved') : 'played';
+  };
+  // Who had the best score, per game per finished day, among everyone.
+  function crowns() {
+    const out = []; const t = todayKey();
+    const days = [...new Set(S.scores.map((x) => x.date))].filter((d) => d < t);
+    for (const g of S.games) for (const d of days) {
+      const r = ranked(g.id, d); if (r.length < 2) continue;
+      r.filter((x) => x.rank === 1).forEach((x) => out.push({ uid: x.uid, game: g.id, date: d }));
+    }
+    return out;
+  }
+  // Everything a player has earned, newest first: [{date, game, logs, why}].
+  function earnings(uid = S.me) {
+    if (!uid || !profile(uid)) return [];
+    const list = S.scores.filter((x) => x.uid === uid).map((x) => ({ date: x.date, game: x.game, logs: logsFor(x.game, x.score), why: logWhy(x.game, x.score) }));
+    crowns().filter((c) => c.uid === uid).forEach((c) => list.push({ date: c.date, game: c.game, logs: CROWN, why: 'best of the day ♛' }));
+    return list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }
+  const earned = (uid = S.me) => (uid && profile(uid) ? WELCOME + earnings(uid).reduce((n, e) => n + e.logs, 0) : 0);
+  const spent = () => S.wardrobe.reduce((n, w) => n + (w.price || 0), 0);
+  const logs = () => Math.max(0, earned() - spent());
+
+  // The shop. Fur, face and girl/boy are always free; everything else is bought with logs.
+  const SHOP = {
+    sweater: { blue: 3, cream: 3, butter: 3, red: 3 },
+    pattern: { stripes: 4, dots: 4, zigzag: 4 },
+    hat: { bow: 5, flower: 5, beanie: 6, cap: 6, headphones: 8, crown: 25 },
+    glasses: { round: 6, shades: 8, heart: 10, star: 12 },
+    hold: { mug: 4, controller: 5, trophy: 15 },
+  };
+  const NAKED = { sweater: 'none', pattern: 'plain', hat: 'none', glasses: 'none', hold: 'none' };
+  const price = (k, v) => SHOP[k]?.[v] || 0;
+  const owns = (k, v) => !price(k, v) || S.wardrobe.some((w) => w.item === k + ':' + v);
+  // Strip anything not owned, e.g. before saving a beaver.
+  const wearable = (look) => { const out = { ...look }; for (const k in NAKED) if (!owns(k, out[k])) out[k] = NAKED[k]; return out; };
   const subs = [];
   const emit = (what) => subs.forEach((f) => { try { f(what); } catch (e) { console.error(e); } });
 
@@ -71,7 +122,7 @@
     return f.status === 'accepted' ? 'friend' : f.from === S.me ? 'sent' : 'incoming';
   }
 
-  async function refresh(what = { profiles: true, games: true, scores: true, friends: true }) {
+  async function refresh(what = { profiles: true, games: true, scores: true, friends: true, wardrobe: true }) {
     try {
       const r = await api.load(what);
       S.me = api.userId();
@@ -79,12 +130,14 @@
       if (r.games) S.games = r.games.filter((g) => ARCADE[g.id]);
       if (r.scores) S.scores = r.scores.filter((x) => ARCADE[x.game]);
       if (r.friends) S.friends = r.friends;
+      if (r.wardrobe !== undefined) { S.wardrobeReady = r.wardrobe !== null; S.wardrobe = r.wardrobe || []; }
       S.loaded = true; S.error = false;
     } catch (e) {
       console.warn('Daily Dam is not reachable', e);
       S.error = true; setTimeout(() => refresh(what), 5000);
     }
     renderBar(); renderDrawer();
+    await keepOutfits();
     await useInvite();
     emit(what);
   }
@@ -92,6 +145,7 @@
   /* ---------- top bar ---------- */
   // The logo is the house beaver's face; the speaker turns sound effects on and off.
   const LOGO = B.svg(B.DEFAULT, { view: 'head' });
+  const LOGICON = '<svg class="logic" viewBox="0 0 12 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#4a2a12" d="M1 0h8v1H1zM0 1h1v5H0zM1 6h8v1H1zM9 1h1v1H9zM9 5h1v1H9z"/><path fill="#a86a35" d="M1 1h8v1H1z"/><path fill="#8b5328" d="M1 2h8v4H1z"/><path fill="#5c3a1e" d="M3 4h3v1H3z"/><path fill="#4a2a12" d="M10 1h1v1h-1zM11 2h1v3h-1zM10 5h1v1h-1z"/><path fill="#d9a066" d="M9 2h2v3H9z"/><path fill="#b98245" d="M10 3h1v1h-1z"/></svg>';
   const SPK = (x) => `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10l-4-3H2z"/>${x}</svg>`;
   const SPK_ON = SPK('<path fill="currentColor" d="M11 6h1v4h-1zM13 4h1v8h-1z"/>');
   const SPK_OFF = SPK('<path fill="currentColor" d="M11 6h1v1h-1zM12 7h1v1h-1zM13 8h1v1h-1zM13 6h1v1h-1zM11 8h1v1h-1z"/>');
@@ -99,9 +153,9 @@
     const bar = $('topbar'); if (!bar) return;
     const p = myProfile(), req = S.me ? incoming().length : 0;
     const link = (href, id, text) => `<a href="${href}" class="${page === id ? 'on' : ''}"${page === id ? ' aria-current="page"' : ''}>${text}</a>`;
-    bar.innerHTML = `<div class="tl"><a class="tlogo" href="index.html" aria-label="Daily Dam home">${LOGO}</a>${link('index.html', 'arcade', 'Arcade')}${link('rankings.html', 'rankings', 'Rankings')}<button type="button" data-act="friends">Friends${req ? `<span class="badge" aria-label="${req} new">${req}</span>` : ''}</button></div>
+    bar.innerHTML = `<a class="tlogo" href="index.html" aria-label="Daily Dam home">${LOGO}</a><div class="tl">${link('index.html', 'arcade', 'Arcade')}${link('rankings.html', 'rankings', 'Rankings')}${link('dressing.html', 'me', `Me${req ? `<span class="badge" aria-label="${req} friend ${req === 1 ? 'request' : 'requests'}">${req}</span>` : ''}`)}</div>
       <div class="tr">${window.Sfx ? `<button type="button" class="mute" data-act="mute" aria-pressed="${!Sfx.isMuted()}" aria-label="Sound effects" title="Sound ${Sfx.isMuted() ? 'off' : 'on'}">${Sfx.isMuted() ? SPK_OFF : SPK_ON}</button>` : ''}${!S.me ? `<button type="button" data-act="signin">Sign in</button><button type="button" class="solid" data-act="join">Join</button>`
-        : p ? `<button type="button" class="mechip" data-act="drawer" aria-label="Your account"><span class="hd">${head(S.me)}</span><span class="nm">${esc(p.name)}</span></button>`
+        : p ? `<a class="logchip" href="dressing.html" title="Your logs: spend them in the Dressing Room">${LOGICON}<b>${logs()}</b><span class="sr"> logs</span></a><a class="mechip" href="dressing.html" aria-label="Me: ${esc(p.name)}"><span class="hd">${head(S.me)}</span><span class="nm">${esc(p.name)}</span></a>`
         : `<button type="button" class="solid" data-act="build">Finish my beaver</button>`}</div>`;
   }
 
@@ -113,7 +167,7 @@
 <dialog id="onb" class="dlg" aria-labelledby="oTitle">
  <div class="onb">
   <div class="otop">
-   <ol class="steps" id="steps"><li>Sign in</li><li>Girl or boy</li><li>Dress up</li><li>Name</li></ol>
+   <ol class="steps" id="steps"><li>Sign in</li><li>Girl or boy</li><li>Fur &amp; face</li><li>Name</li></ol>
    <button type="button" class="oclose" id="oClose" aria-label="Close">×</button>
   </div>
   <section data-step="1">
@@ -138,10 +192,11 @@
   </section>
   <section data-step="3" hidden>
    <div class="bgrid">
-    <div><h2>Dress up</h2><div class="bprev" id="bPreview"></div>
+    <div><h2>Fur &amp; face</h2><div class="bprev" id="bPreview"></div>
      <button type="button" class="ghost" id="bRandom">Surprise me</button></div>
     <div id="bOpts"></div>
    </div>
+   <p class="hint shopnote">Outfits come next: every game you play earns logs, and logs buy sweaters, hats, sunglasses and more in the Dressing Room.</p>
    <div class="bbar"><button type="button" class="ghost" data-go="2">Back</button><span></span><button type="button" class="solid" data-go="4">Next</button></div>
   </section>
   <section data-step="4" hidden>
@@ -172,7 +227,7 @@
  </section>
  <section id="dMe" hidden>
   <div class="dbox"><p>Signed in as <b id="dMail"></b></p>
-   <div class="col"><button type="button" class="solid" data-act="edit">Edit my beaver</button><button type="button" class="ghost" data-act="password">Change my password</button><button type="button" class="ghost" data-act="signout">Sign out</button></div></div>
+   <div class="col"><a class="solid btn" href="dressing.html">Dressing room</a><button type="button" class="ghost" data-act="edit">Change fur, face or name</button><button type="button" class="ghost" data-act="password">Change my password</button><button type="button" class="ghost" data-act="signout">Sign out</button></div></div>
  </section>
 </dialog>`);
 
@@ -224,6 +279,19 @@
     openDrawer('friends');
   }
 
+  /* ---------- beavers made before the shop keep what they wear ---------- */
+  let keeping = false;
+  async function keepOutfits() {
+    const p = myProfile();
+    if (!p || !S.wardrobeReady || keeping) return;
+    const look = B.normalize(p.beaver);
+    const missing = Object.keys(NAKED).filter((k) => !owns(k, look[k]));
+    if (!missing.length) return;
+    keeping = true;
+    try { for (const k of missing) await api.buyItem(k + ':' + look[k], 0); await refresh({ wardrobe: true }); } catch (e) { console.warn(e); }
+    keeping = false;
+  }
+
   /* ---------- invite links: index.html?friend=<id> ---------- */
   const inv = new URLSearchParams(location.search).get('friend');
   if (inv && /^[\w@.-]{1,80}$/.test(inv)) {
@@ -252,11 +320,12 @@
 
   /* ---------- sign in, then girl or boy → dress up → name ---------- */
   let draft = null, step = 1, editing = false;
+  // New beavers start with nothing on; outfits are bought with logs in the Dressing Room.
   const TYPE_START = {
-    girl: { type: 'girl', hat: 'bow', face: 'happy', sweater: 'none', pattern: 'plain', fur: 'sand' },
-    boy: { type: 'boy', hat: 'none', face: 'cute', sweater: 'blue', pattern: 'stripes', fur: 'caramel' },
+    girl: { type: 'girl', face: 'happy', fur: 'sand', ...NAKED },
+    boy: { type: 'boy', face: 'cute', fur: 'caramel', ...NAKED },
   };
-  const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', glasses: 'Sunglasses', hold: 'Holding', face: 'Face' };
+  const LABELS = { fur: 'Fur', face: 'Face' };
   // Join makes a new account; Sign in uses email + password; 'newpw' sets a new password.
   let authMode = 'join';
   function setAuthMode(m) {
@@ -287,7 +356,7 @@
   function openOnb(start) {
     const p = myProfile();
     editing = !!p;
-    if (!draft) draft = { name: p?.name || '', custom: !!p, beaver: { ...B.DEFAULT, ...(p?.beaver || {}) } };
+    if (!draft) draft = { name: p?.name || '', custom: !!p, beaver: { ...B.DEFAULT, ...NAKED, ...(p?.beaver || {}) } };
     $('bName').value = draft.name; $('bMsg').textContent = '';
     $('bSave').textContent = editing ? 'Save my beaver' : 'Enter the dam';
     if ($('drawer').open) $('drawer').close();
@@ -396,14 +465,15 @@
   });
   $('onb').addEventListener('close', () => { draft = null; renderBar(); emit({}); });
   $('oClose').addEventListener('click', () => $('onb').close());
-  $('bRandom').addEventListener('click', () => { draft.beaver = { ...B.random(), type: draft.beaver.type }; draft.custom = true; drawBuilder(); });
+  $('bRandom').addEventListener('click', () => { const r = B.random(); draft.beaver = { ...draft.beaver, fur: r.fur, face: r.face }; draft.custom = true; drawBuilder(); });
   $('bName').addEventListener('input', () => { if (draft) draft.name = $('bName').value; });
   $('bForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nm = $('bName').value.trim().slice(0, 24);
     if (!nm) { $('bMsg').textContent = 'Give your beaver a name.'; return; }
     $('bMsg').textContent = 'Saving…';
-    try { await api.saveProfile({ name: nm, beaver: draft.beaver }); await refresh({ profiles: true }); $('onb').close(); }
+    const isNew = !myProfile();
+    try { await api.saveProfile({ name: nm, beaver: wearable(draft.beaver) }); await refresh({ profiles: true }); $('onb').close(); if (isNew) toast(`Welcome! Here are ${WELCOME} logs to start your wardrobe.`); }
     catch (err) { $('bMsg').textContent = (err.code === '23505' || /profiles_name_unique|duplicate key|name taken/i.test(err.message || '')) ? 'Another beaver already has that name.' : "Couldn't save your beaver. " + (err.message ? '(' + err.message + ')' : 'Try again.'); }
   });
 
@@ -428,6 +498,7 @@
     api, B, S, $, esc, pad, dkey, parseKey, todayKey, page, ready,
     on: (f) => subs.push(f), refresh, toast,
     profile, myProfile, name, head, isAdmin, friendIds, friendState, openFriends, openOnb, setAuthMode,
+    WELCOME, CROWN, logsFor, earnings, earned, logs, crowns, SHOP, NAKED, price, owns, wearable, LOGICON,
     KINDS, ARCADE, isHttps, playUrl, kindWord, playLink, gIcon, fmt, gById, sortedGames, ranked, circle, scopeName, setScope,
   };
 })();

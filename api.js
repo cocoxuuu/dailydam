@@ -1,7 +1,7 @@
 // Data layer. Uses Supabase when config.js has keys, otherwise a demo store in this browser.
 // Every backend returns rows in the same shape:
 //   profile {id, name, beaver, admin}   game {id, name, kind, url, sort}
-//   score   {id, uid, game, date, score, raw, at}   friend {from, to, status}
+//   score   {id, uid, game, date, score, raw, at}   friend {from, to, status}   wardrobe item {item, price}
 (function () {
   const cfg = window.DAILY_DAM_CONFIG || {};
   const live = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
@@ -70,6 +70,11 @@
           if (!user) r.friends = [];
           else { const { data, error } = await sb.from('friends').select('user_id,friend_id,status'); r.friends = error ? [] : data.map((f) => ({ from: f.user_id, to: f.friend_id, status: f.status })); }
         }
+        if (what.wardrobe) {
+          // Your own bought outfits. null means the wardrobe table isn't there yet (schema not re-run).
+          if (!user) r.wardrobe = [];
+          else { const { data, error } = await sb.from('wardrobe').select('item,price').eq('user_id', user.id); r.wardrobe = error ? null : data; }
+        }
         return r;
       },
       async saveProfile(p) {
@@ -91,6 +96,7 @@
         check(await sb.from('friends').delete().eq('user_id', id).eq('friend_id', user.id));
       },
       async acceptInvite(id) { check(await sb.rpc('accept_invite', { inviter: id })); },
+      async buyItem(item, price) { const { error } = await sb.from('wardrobe').insert({ user_id: user.id, item, price }); if (error && error.code !== '23505') throw error; },
       async addGame(g) { check(await sb.from('games').insert(g)); },
       async updateGame(g) { check(await sb.from('games').update({ name: g.name, kind: g.kind, url: g.url }).eq('id', g.id)); },
       async deleteGame(id) { check(await sb.from('games').delete().eq('id', id)); },
@@ -141,7 +147,8 @@
       async resetPassword() {},
       async setPassword() {},
       async signOut() { db.me = null; db.email = ''; changed('auth'); },
-      async load() { db.friends = db.friends || []; return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores, friends: db.friends.filter((f) => db.me && (f.from === db.me || f.to === db.me)) })); },
+      async load() { db.friends = db.friends || []; db.wardrobe = db.wardrobe || {}; return JSON.parse(JSON.stringify({ profiles: db.profiles, games: db.games, scores: db.scores, friends: db.friends.filter((f) => db.me && (f.from === db.me || f.to === db.me)), wardrobe: db.me ? db.wardrobe[db.me] || [] : [] })); },
+      async buyItem(item, price) { db.wardrobe = db.wardrobe || {}; const w = (db.wardrobe[db.me] = db.wardrobe[db.me] || []); if (!w.some((x) => x.item === item)) w.push({ item, price }); changed('wardrobe'); },
       async saveProfile(p) {
         if (db.profiles.some((x) => x.id !== db.me && x.name.toLowerCase() === p.name.toLowerCase())) throw new Error('name taken');
         const ex = db.profiles.find((x) => x.id === db.me);

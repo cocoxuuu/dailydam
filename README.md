@@ -19,7 +19,7 @@ With `config.js` left empty, the site runs in **demo mode**. Everything is saved
 ### 1. Create the database (about 5 minutes)
 
 1. Make a free account at supabase.com and create a new project. Pick a region near your friends.
-2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and the four games. At the bottom you'll see a check that should read **games 4, rules 15, live_tables 4**. It's safe to run again any time; it skips what already exists.
+2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and the four games. At the bottom you'll see a check that should read **games 4, rules 17, live_tables 4**. It's safe to run again any time; it skips what already exists.
 3. Open **Authentication → Emails → Templates → Magic Link** and add this line to the email body, so people also get a 6-digit code they can type in:
 
    ```
@@ -68,6 +68,7 @@ Admins can remove any score and remove players.
 - **Days:** each player's "today" follows their own clock.
 - **The arcade is the home page:** `index.html` has four games of our own: Dam Word, Connect the Logs, Movie Night and Top 5. Everyone gets the same puzzle each day. A finished game posts straight to the board when the player is signed in, so there's nothing to paste. A game finished before signing in is posted once the player joins. The first time an admin opens the arcade, its four games are added to the board. Old `arcade.html` links still work.
 - **Top 5 and Movie Night:** Top 5 answers are picked from a list of every option (all 50 states, every country, and so on), and spelling slips are fixed, so only a real wrong answer costs a strike. Movie Night shows each movie's poster, looked up on Wikipedia by the player's browser and remembered on their device; if one can't be found, a coloured stand-in shows instead.
+- **Logs and the Dressing Room:** new beavers start with no outfit and a welcome gift of 5 logs. Every finished game earns 1 to 3 logs depending on the result, and the best score of the day in a game earns 3 more once the day is over (if at least 2 beavers played it). Logs buy sweaters, patterns, hats, sunglasses and things to hold on the **Me** page. Fur, face and girl/boy are always free. Beavers made before the shop keep whatever they were wearing. Logs are counted from the scores on the board; purchases are saved in the `wardrobe` table.
 - **Rankings:** `rankings.html` has today's podium per game, today's winners, and monthly and all-time wins.
 - **Only the four games:** older games still in the database (Krillion, Spotle, Daily Tens) and their scores are hidden. To delete them and their old scores for good, run `delete from public.games where id in ('krillion', 'spotle', 'daily-tens');` in the SQL Editor.
 - **Friends:** every player has an invite link (Friends → Copy). Opening it and joining makes you friends straight away. You can also find a beaver by name and send a request, which they accept in their Friends panel. The **Friends / Everyone** switch on the home page and on Rankings picks whose scores you see. Friendships are private: each player only sees their own.
@@ -77,6 +78,7 @@ Admins can remove any score and remove players.
 | File | What it does |
 | --- | --- |
 | `index.html`, `arcade.js` | The home page: the arcade and its four games, plus friends' scores today |
+| `dressing.html`, `dressing.js` | The Me page: Dressing Room shop, friends and account |
 | `rankings.html`, `rankings.js` | Podiums, winners, monthly and all-time wins |
 | `dam.js` | Shared by both pages: data, top bar, sign-in, beaver builder, friends and invite links |
 | `dam.css` | The look |

@@ -203,5 +203,7 @@
     return { type: r('type'), fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face'), glasses: Math.random() < 0.3 ? r('glasses') : 'none' };
   }
 
-  window.Beaver = { svg: beaverSVG, grid, draw, OPTIONS, DEFAULT, random: randomLook };
+  // A saved look with old names updated and anything missing filled in.
+  const normalize = (look) => { const c = {}; for (const k in DEFAULT) c[k] = pick(k, look && look[k]); return c; };
+  window.Beaver = { svg: beaverSVG, grid, draw, OPTIONS, DEFAULT, random: randomLook, normalize };
 })();

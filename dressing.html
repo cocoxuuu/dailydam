@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1a20">
+<title>Me · Daily Dam</title>
+<meta name="description" content="Spend the logs you earn playing Daily Dam on outfits for your beaver.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=Silkscreen&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dam.css">
+</head>
+<body data-page="me">
+<nav class="topbar" id="topbar" aria-label="Daily Dam"></nav>
+<header class="hero mini"><canvas id="scene" aria-hidden="true"></canvas>
+ <div class="htext"><h1 id="meTitle">ME</h1><p>Dressing room · friends · account</p></div></header>
+
+<h2 class="wrap sub drtitle">Dressing room</h2>
+<main class="wrap dr">
+ <section class="stagecol" aria-label="Your beaver">
+  <div class="stage"><div class="spot" id="stage"></div><div class="plank"></div></div>
+  <div class="purse"><span class="cap">Your logs</span><b id="purse">0</b><span id="purseNote"></span></div>
+  <div class="trybar" id="tryBar" hidden></div>
+  <p class="msg" id="drMsg" role="status"></p>
+  <div id="drOut" hidden><p class="note">Join to get <b id="welcome"></b> logs to start, and earn more every time you play.</p><div class="row"><button type="button" class="solid" data-act="join">Join</button><button type="button" class="ghost" data-act="signin">Sign in</button></div></div>
+  <div id="drBuild" hidden><p class="note">Make your beaver first, then come back to shop.</p><button type="button" class="solid" data-act="build">Make my beaver</button></div>
+ </section>
+
+ <section class="shop" aria-labelledby="shopTitle">
+  <h2 class="sr" id="shopTitle">Shop</h2>
+  <div class="cats" role="tablist" aria-label="Outfit type" id="cats"></div>
+  <p class="hint" id="catHint"></p>
+  <div class="items" id="items"></div>
+ </section>
+</main>
+
+<section class="wrap mine" id="mine" hidden>
+ <div class="earngrid">
+  <div class="card" aria-labelledby="frTitle">
+   <div class="sechead"><h2 id="frTitle">Friends</h2><button type="button" class="solid sm" data-act="friends">Add friends</button></div>
+   <ul class="plist" id="meReq"></ul>
+   <ul class="plist" id="meFriends"></ul>
+   <div class="row invrow"><button type="button" class="ghost sm" id="meInvite">Copy my invite link</button><span class="hint" id="meInvTx">Friends who join from your link are added straight away.</span></div>
+  </div>
+  <div class="card" aria-labelledby="acTitle">
+   <h2 id="acTitle">Account</h2>
+   <p class="note">Signed in as <b id="meMail"></b></p>
+   <div class="col"><button type="button" class="ghost" data-act="edit">Change fur, face or name</button><button type="button" class="ghost" data-act="password">Change my password</button><button type="button" class="ghost" data-act="signout">Sign out</button></div>
+  </div>
+ </div>
+</section>
+
+<section class="wrap earn" aria-labelledby="earnTitle">
+ <div class="earngrid">
+  <div class="card">
+   <h2 id="earnTitle">How to earn logs</h2>
+   <ul class="rules">
+    <li><span class="lg">+1</span>Finish any of the 4 daily games</li>
+    <li><span class="lg">+1</span>A solid result: solve it, or find 3 of the Top 5</li>
+    <li><span class="lg">+1</span>A great one: 3 guesses or fewer, no mistakes, or all 5</li>
+    <li><span class="lg">+3</span><span>Best score of the day in a game <small>(paid after midnight, when 2+ beavers played it)</small></span></li>
+   </ul>
+  </div>
+  <div class="card">
+   <h2>Your log book</h2>
+   <ul class="ledger" id="ledger"></ul>
+  </div>
+ </div>
+</section>
+<p class="wrap foot">Logs never run out of date, and outfits are yours to keep.</p>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="api.js"></script>
+<script src="beaver.js"></script>
+<script src="scene.js"></script>
+<script src="sfx.js"></script>
+<script src="dam.js"></script>
+<script src="dressing.js"></script>
+</body>
+</html>
