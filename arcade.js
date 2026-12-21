@@ -298,6 +298,29 @@ const MOVIES = [
   ['Mrs. Doubtfire', 1993, 'Chris Columbus', 'Comedy|Family', 'Robin Williams|Sally Field|Pierce Brosnan'],
 ].map(([t, y, d, g, c]) => ({ t, y, d, g: g.split('|'), c: c.split('|') }));
 
+// Movie posters come from Wikipedia (the film's article picture), looked up by title and year.
+// Results are remembered on this device, so each poster is only looked up once.
+const Posters = (() => {
+  const KEY = 'dd-posters-v1';
+  let cache = {}; try { cache = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(cache)); } catch (e) {} };
+  const pending = {};
+  return {
+    get: (m) => cache[m.t],
+    forget: (t) => { cache[t] = ''; keep(); },
+    load(m) {
+      if (cache[m.t] !== undefined) return Promise.resolve(cache[m.t]);
+      if (pending[m.t]) return pending[m.t];
+      const q = `"${m.t.replace(/"/g, '')}" ${m.y} hastemplate:"Infobox film"`;
+      const url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=320&gsrsearch=' + encodeURIComponent(q);
+      return (pending[m.t] = fetch(url).then((r) => r.json()).then((d) => {
+        const page = Object.values(d?.query?.pages || {})[0];
+        cache[m.t] = page?.thumbnail?.source || ''; keep(); return cache[m.t];
+      }).catch(() => '' /* offline: try again next time */).finally(() => delete pending[m.t]));
+    },
+  };
+})();
+
 function reel() {
   const pool = shuffle(MOVIES, rng(1234)), ans = pool[(DAY - 1) % pool.length], MAX = 8;
   const saved = store.get('reel');
@@ -323,7 +346,13 @@ function reel() {
     return `<div class="per ${cls}"><div class="av" aria-hidden="true">${esc(ini(name))}</div>${esc(short(name))}</div>`;
   }
   const GCOL = { Drama: ['#3b4a7a', '#1c2340', '🎭'], Crime: ['#5a2330', '#1d0c10', '🔫'], Action: ['#a8432a', '#3a140b', '💥'], 'Sci-Fi': ['#1f6f86', '#0b2430', '🚀'], Romance: ['#b3506e', '#3b1424', '💘'], Adventure: ['#3f7a3a', '#132812', '🧭'], Family: ['#d08a2e', '#4a2c0b', '🏠'], Animation: ['#2f8fb8', '#0e2f40', '✏️'], Thriller: ['#3a3a46', '#111116', '🔪'], Horror: ['#5b1a1a', '#0d0505', '👻'], War: ['#5b5b38', '#1b1b0e', '🎖️'], Fantasy: ['#6d4a9c', '#201431', '🐉'], Comedy: ['#e0a63a', '#5a3a0c', '😂'], Musical: ['#c2477f', '#3a0f26', '🎵'], Mystery: ['#36536b', '#0f1a24', '🔍'], Western: ['#a0662f', '#3a220c', '🤠'] };
-  const poster = (m) => { const [a, b, e] = GCOL[m.g[0]] || ['#335', '#112', '🎬']; return `<div class="poster" aria-hidden="true" style="background:linear-gradient(160deg,${a},${b})"><em>${e}</em><span>${esc(m.t.length > 34 ? m.t.slice(0, 32) + '…' : m.t)}</span><small>${m.y}</small></div>`; };
+  // The real poster, from Wikipedia, once it's loaded; until then (or if there isn't one) a genre-coloured stand-in.
+  const poster = (m) => {
+    const url = Posters.get(m);
+    if (url) return `<div class="poster img" aria-hidden="true"><img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-t="${esc(m.t)}"></div>`;
+    const [a, b, e] = GCOL[m.g[0]] || ['#335', '#112', '🎬'];
+    return `<div class="poster" aria-hidden="true" style="background:linear-gradient(160deg,${a},${b})"><em>${e}</em><span>${esc(m.t.length > 34 ? m.t.slice(0, 32) + '…' : m.t)}</span><small>${m.y}</small></div>`;
+  };
   function card(t) {
     const m = byT(t), win = t === ans.t;
     const yc = m.y === ans.y ? 'h' : Math.abs(m.y - ans.y) <= 5 ? 'n' : '';
@@ -339,6 +368,12 @@ function reel() {
     const misses = gs.filter((t) => t !== ans.t).length, shown = done ? CREDS.length : Math.min(misses, CREDS.length);
     $('creds').innerHTML = `<span class="cap" style="align-self:center;margin-right:4px">Clues</span>` + CREDS.map(([k, v], i) => `<div class="cr ${i < shown ? 'on' : ''}"><b>${k}</b>${i < shown ? esc(v) : 'Miss ' + (i + 1)}</div>`).join('');
     $('gl').innerHTML = [...gs].reverse().map(card).join('');
+    // Fetch any posters we don't have yet, then redraw once they arrive.
+    const need = gs.map(byT).filter((m) => Posters.get(m) === undefined);
+    if (done && !gs.includes(ans.t) && Posters.get(ans) === undefined) need.push(ans);
+    if (need.length) Promise.all(need.map(Posters.load)).then((got) => { if (got.some(Boolean) && $('gl') && current === 'reel') draw(); });
+    $('gl').querySelectorAll('img[data-t]').forEach((im) => im.addEventListener('error', () => { Posters.forget(im.dataset.t); draw(); }, { once: true }));
+    if ($('ansPoster')) $('ansPoster').innerHTML = poster(ans);
     $('mIn').disabled = done;
     $('mIn').placeholder = done ? 'Come back tomorrow' : `Guess ${gs.length + 1} of ${MAX}: search for a movie…`;
   }
@@ -349,6 +384,7 @@ function reel() {
     sound(won);
     const share = `Movie Night #${DAY} ${won ? gs.length : 'X'}/${MAX}\n${gs.map((t) => (t === ans.t ? '🟩' : '🟥')).join('')}`;
     showResult($('mRes'), won ? `${ans.t} in ${gs.length}` : `It was ${ans.t} (${ans.y})`, won ? `Got it in ${gs.length} of ${MAX}.` : 'New movie tomorrow.', share, 'reel', won ? gs.length : 9);
+    if (!won) { $('mRes').querySelector('.result').insertAdjacentHTML('afterbegin', '<div class="ansposter" id="ansPoster"></div>'); $('ansPoster').innerHTML = poster(ans); }
     $('mRes').scrollIntoView({ block: 'nearest' });
   }
   function guess(t) {
@@ -378,39 +414,79 @@ function reel() {
 }
 
 /* ---------- 5. Top 5 ---------- */
+// Everything a player might reasonably guess for each kind of list. Guesses are picked from these,
+// so a typo never costs a strike, and a real answer that just isn't in the top 5 does.
+const COUNTRIES = 'Afghanistan|Albania|Algeria|Andorra|Angola|Antigua and Barbuda|Argentina|Armenia|Australia|Austria|Azerbaijan|Bahamas|Bahrain|Bangladesh|Barbados|Belarus|Belgium|Belize|Benin|Bhutan|Bolivia|Bosnia and Herzegovina|Botswana|Brazil|Brunei|Bulgaria|Burkina Faso|Burundi|Cambodia|Cameroon|Canada|Cape Verde|Central African Republic|Chad|Chile|China|Colombia|Comoros|DR Congo|Republic of the Congo|Costa Rica|Croatia|Cuba|Cyprus|Czechia|Denmark|Djibouti|Dominica|Dominican Republic|Ecuador|Egypt|El Salvador|Equatorial Guinea|Eritrea|Estonia|Eswatini|Ethiopia|Fiji|Finland|France|Gabon|Gambia|Georgia|Germany|Ghana|Greece|Grenada|Guatemala|Guinea|Guinea-Bissau|Guyana|Haiti|Honduras|Hungary|Iceland|India|Indonesia|Iran|Iraq|Ireland|Israel|Italy|Ivory Coast|Jamaica|Japan|Jordan|Kazakhstan|Kenya|Kiribati|Kuwait|Kyrgyzstan|Laos|Latvia|Lebanon|Lesotho|Liberia|Libya|Liechtenstein|Lithuania|Luxembourg|Madagascar|Malawi|Malaysia|Maldives|Mali|Malta|Marshall Islands|Mauritania|Mauritius|Mexico|Micronesia|Moldova|Monaco|Mongolia|Montenegro|Morocco|Mozambique|Myanmar|Namibia|Nauru|Nepal|Netherlands|New Zealand|Nicaragua|Niger|Nigeria|North Korea|North Macedonia|Norway|Oman|Pakistan|Palau|Panama|Papua New Guinea|Paraguay|Peru|Philippines|Poland|Portugal|Qatar|Romania|Russia|Rwanda|Saint Kitts and Nevis|Saint Lucia|Saint Vincent and the Grenadines|Samoa|San Marino|Sao Tome and Principe|Saudi Arabia|Senegal|Serbia|Seychelles|Sierra Leone|Singapore|Slovakia|Slovenia|Solomon Islands|Somalia|South Africa|South Korea|South Sudan|Spain|Sri Lanka|Sudan|Suriname|Sweden|Switzerland|Syria|Taiwan|Tajikistan|Tanzania|Thailand|Timor-Leste|Togo|Tonga|Trinidad and Tobago|Tunisia|Turkey|Turkmenistan|Tuvalu|Uganda|Ukraine|United Arab Emirates|United Kingdom|United States|Uruguay|Uzbekistan|Vanuatu|Vatican City|Venezuela|Vietnam|Yemen|Zambia|Zimbabwe|Greenland|Kosovo|Palestine|Western Sahara';
+const AFRICA = 'Algeria|Angola|Benin|Botswana|Burkina Faso|Burundi|Cameroon|Cape Verde|Central African Republic|Chad|Comoros|DR Congo|Republic of the Congo|Djibouti|Egypt|Equatorial Guinea|Eritrea|Eswatini|Ethiopia|Gabon|Gambia|Ghana|Guinea|Guinea-Bissau|Ivory Coast|Kenya|Lesotho|Liberia|Libya|Madagascar|Malawi|Mali|Mauritania|Mauritius|Morocco|Mozambique|Namibia|Niger|Nigeria|Rwanda|Sao Tome and Principe|Senegal|Seychelles|Sierra Leone|Somalia|South Africa|South Sudan|Sudan|Tanzania|Togo|Tunisia|Uganda|Zambia|Zimbabwe|Western Sahara';
+const STATES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming';
+const POOLS = {
+  countries: COUNTRIES, africa: AFRICA, states: STATES,
+  planets: 'Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto',
+  rivers: 'Nile|Amazon|Yangtze|Mississippi–Missouri|Mississippi|Missouri|Yenisei|Yellow River|Ob|Paraná|Congo|Amur|Lena|Mekong|Mackenzie|Niger|Volga|Murray|Danube|Ganges|Indus|Brahmaputra|Rio Grande|Zambezi|Euphrates|Colorado|Yukon|St. Lawrence|Rhine|Tigris|Orinoco|Thames|Columbia|Ohio',
+  mountains: 'Everest|K2|Kangchenjunga|Lhotse|Makalu|Cho Oyu|Dhaulagiri|Manaslu|Nanga Parbat|Annapurna|Gasherbrum I|Broad Peak|Shishapangma|Aconcagua|Denali|Kilimanjaro|Mont Blanc|Elbrus|Matterhorn|Mount Fuji|Mount Rainier|Vinson|Mount Kenya|Ojos del Salado',
+  moons: 'Ganymede|Titan|Callisto|Io|The Moon|Europa|Triton|Titania|Rhea|Oberon|Iapetus|Charon|Umbriel|Ariel|Dione|Tethys|Enceladus|Miranda|Phobos|Deimos|Mimas|Hyperion|Proteus|Nereid',
+  provinces: 'Ontario|Quebec|British Columbia|Alberta|Manitoba|Saskatchewan|Nova Scotia|New Brunswick|Newfoundland and Labrador|Prince Edward Island|Northwest Territories|Yukon|Nunavut',
+  lakes: 'Caspian Sea|Lake Superior|Lake Victoria|Lake Huron|Lake Michigan|Lake Tanganyika|Lake Baikal|Great Bear Lake|Lake Malawi|Great Slave Lake|Lake Erie|Lake Winnipeg|Lake Ontario|Lake Ladoga|Lake Balkhash|Lake Titicaca|Aral Sea|Lake Tahoe|Great Salt Lake|Lake Geneva|Dead Sea|Lake Chad',
+  islands: 'Greenland|New Guinea|Borneo|Madagascar|Baffin Island|Sumatra|Honshu|Victoria Island|Great Britain|Ellesmere Island|Sulawesi|South Island|Java|North Island|Luzon|Newfoundland|Cuba|Iceland|Mindanao|Ireland|Hokkaido|Hispaniola|Sakhalin|Sri Lanka|Tasmania|Hawaii|Australia',
+  continents: 'Asia|Africa|North America|South America|Antarctica|Europe|Australia',
+  elements: 'Oxygen|Silicon|Aluminium|Iron|Calcium|Sodium|Magnesium|Potassium|Titanium|Hydrogen|Phosphorus|Manganese|Fluorine|Barium|Carbon|Strontium|Sulfur|Zirconium|Chlorine|Chromium|Nickel|Copper|Zinc|Nitrogen|Helium|Gold|Silver|Lead|Tin|Uranium|Neon|Argon',
+};
+// [question, kind of answer, the five in order]. "Name|alt|alt" lists other spellings that count.
 const TOP5 = [
-  ['Largest countries by area', ['Russia', 'Canada', 'United States|usa|us|america|unitedstatesofamerica', 'China', 'Brazil']],
-  ['Most populous countries', ['India', 'China', 'United States|usa|us|america|unitedstatesofamerica', 'Indonesia', 'Pakistan']],
-  ['Largest planets in our solar system', ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Earth']],
-  ['Longest rivers in the world', ['Nile', 'Amazon', 'Yangtze|changjiang', 'Mississippi–Missouri|mississippi|missouri|mississippimissouri', 'Yenisei|yenisey']],
-  ['Tallest mountains on Earth', ['Everest|mounteverest|mteverest', 'K2', 'Kangchenjunga|kanchenjunga', 'Lhotse', 'Makalu']],
-  ['Largest US states by area', ['Alaska', 'Texas', 'California', 'Montana', 'New Mexico']],
-  ['Most populous US states', ['California', 'Texas', 'Florida', 'New York', 'Pennsylvania']],
-  ['Largest moons in our solar system', ['Ganymede', 'Titan', 'Callisto', 'Io', 'The Moon|moon|earthsmoon|luna']],
-  ['Most populous Canadian provinces', ['Ontario', 'Quebec', 'British Columbia|bc', 'Alberta', 'Manitoba']],
-  ['Largest countries in Africa by area', ['Algeria', 'DR Congo|drc|congo|democraticrepublicofthecongo|drcongo', 'Sudan', 'Libya', 'Chad']],
-  ['Smallest countries in the world', ['Vatican City|vatican', 'Monaco', 'Nauru', 'Tuvalu', 'San Marino']],
-  ['Largest lakes in the world', ['Caspian Sea|caspian', 'Lake Superior|superior', 'Lake Victoria|victoria', 'Lake Huron|huron', 'Lake Michigan|michigan']],
-  ['Largest islands in the world', ['Greenland', 'New Guinea|newguinea|papuanewguinea', 'Borneo', 'Madagascar', 'Baffin Island|baffin']],
-  ['Largest continents by area', ['Asia', 'Africa', 'North America', 'South America', 'Antarctica']],
-  ['Most common elements in Earth\'s crust', ['Oxygen', 'Silicon', 'Aluminium|aluminum', 'Iron', 'Calcium']],
+  ['Largest countries by area', 'countries', ['Russia', 'Canada', 'United States|usa|us|america|unitedstatesofamerica', 'China', 'Brazil']],
+  ['Most populous countries', 'countries', ['India', 'China', 'United States|usa|us|america|unitedstatesofamerica', 'Indonesia', 'Pakistan']],
+  ['Largest planets in our solar system', 'planets', ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Earth']],
+  ['Longest rivers in the world', 'rivers', ['Nile', 'Amazon', 'Yangtze|changjiang', 'Mississippi–Missouri|mississippi|missouri|mississippimissouri', 'Yenisei|yenisey']],
+  ['Tallest mountains on Earth', 'mountains', ['Everest|mounteverest|mteverest', 'K2', 'Kangchenjunga|kanchenjunga', 'Lhotse', 'Makalu']],
+  ['Largest US states by area', 'states', ['Alaska', 'Texas', 'California', 'Montana', 'New Mexico']],
+  ['Most populous US states', 'states', ['California', 'Texas', 'Florida', 'New York', 'Pennsylvania']],
+  ['Largest moons in our solar system', 'moons', ['Ganymede', 'Titan', 'Callisto', 'Io', 'The Moon|moon|earthsmoon|luna']],
+  ['Most populous Canadian provinces', 'provinces', ['Ontario', 'Quebec', 'British Columbia|bc', 'Alberta', 'Manitoba']],
+  ['Largest countries in Africa by area', 'africa', ['Algeria', 'DR Congo|drc|congo|democraticrepublicofthecongo|drcongo', 'Sudan', 'Libya', 'Chad']],
+  ['Smallest countries in the world', 'countries', ['Vatican City|vatican', 'Monaco', 'Nauru', 'Tuvalu', 'San Marino']],
+  ['Largest lakes in the world', 'lakes', ['Caspian Sea|caspian', 'Lake Superior|superior', 'Lake Victoria|victoria', 'Lake Huron|huron', 'Lake Michigan|michigan']],
+  ['Largest islands in the world', 'islands', ['Greenland', 'New Guinea|newguinea|papuanewguinea', 'Borneo', 'Madagascar', 'Baffin Island|baffin']],
+  ['Largest continents by area', 'continents', ['Asia', 'Africa', 'North America', 'South America', 'Antarctica']],
+  ['Most common elements in Earth\'s crust', 'elements', ['Oxygen', 'Silicon', 'Aluminium|aluminum', 'Iron', 'Calcium']],
 ];
+// How many letters apart two words are (typos, swapped or missing letters).
+function editDist(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i), pp = null;
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], pp[j - 2] + 1);
+    }
+    pp = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+const typoOk = (len) => (len <= 3 ? 0 : len <= 6 ? 1 : 2);
 
 function top5() {
-  const [q, raw] = TOP5[(DAY - 1) % TOP5.length];
+  const [q, kind, raw] = TOP5[(DAY - 1) % TOP5.length];
   const items = raw.map((s) => { const [name, ...alts] = s.split('|'); return { name, keys: new Set([name, ...alts].map(norm)) }; });
+  // Options to pick from: the kind's list, plus the answers themselves.
+  const opts = []; const seen = new Set();
+  const addOpt = (name, keys) => { const k = norm(name); if (seen.has(k)) return; seen.add(k); opts.push({ name, keys: keys || new Set([k, k.replace(/^(the|lake|mount|mt)/, '')]) }); };
+  items.forEach((it) => addOpt(it.name, it.keys));
+  POOLS[kind].split('|').forEach((n) => addOpt(n));
+  opts.sort((a, b) => a.name.localeCompare(b.name));
   const saved = store.get('top5');
   let found = saved ? saved.found : [], wrong = saved ? saved.wrong : [], done = !!(saved && saved.done);
   const STRIKES = 3;
-  $('main').innerHTML = `<div class="ghead"><h2>Top 5 <small>#${DAY}</small></h2><p>Name all five, in any order. Each right answer drops into its ranked spot. Three wrong answers and you're out.</p></div>
+  $('main').innerHTML = `<div class="ghead"><h2>Top 5 <small>#${DAY}</small></h2><p>Name all five, in any order. Pick from the list as you type; spelling slips are fixed for you. Three wrong answers and you're out.</p></div>
    <div class="card"><div class="cap">Today's list</div><div class="rb-prompt" style="margin-bottom:16px">${esc(q)}</div>
-   <form id="tf" class="row"><label class="sr" for="tIn">Your answer</label><input id="tIn" autocomplete="off" placeholder="Type an answer" style="flex:1;min-width:180px"><button class="solid">Guess</button><button type="button" class="link" id="giveUp">Give up</button></form>
+   <form id="tf" class="row" autocomplete="off"><div class="ac" style="flex:1;min-width:180px"><label class="sr" for="tIn">Your answer</label><input id="tIn" autocomplete="off" placeholder="Type or tap to pick (${opts.length} options)" role="combobox" aria-expanded="false" aria-controls="tOpts"><ul class="opts" id="tOpts" role="listbox" hidden></ul></div><button class="solid">Guess</button><button type="button" class="link" id="giveUp">Give up</button></form>
    <p class="msg" id="tMsg" aria-live="polite"></p><div class="strikes" id="strk"></div><div class="wrong" id="wr"></div><div class="t5" id="slots"></div></div><div id="tRes"></div>`;
   function draw() {
     $('slots').innerHTML = items.map((it, i) => { const got = found.includes(i); return `<div class="slot ${got ? 'got' : done ? 'missed' : ''}"><span class="n">${i + 1}</span><span class="a">${got || done ? esc(it.name) : ''}</span></div>`; }).join('');
     $('strk').innerHTML = 'Strikes ' + Array.from({ length: STRIKES }, (_, i) => `<i class="${i < wrong.length ? 'on' : ''}">✕</i>`).join('');
     $('wr').innerHTML = wrong.map((w) => `<span>${esc(w)}</span>`).join('');
     $('tIn').disabled = done; $('giveUp').hidden = done;
+    if (done) closeOpts();
   }
   const save = () => store.set('top5', { found, wrong, done, score: found.length });
   function finish() {
@@ -419,23 +495,59 @@ function top5() {
     const share = `Top 5 #${DAY} ${found.length}/5\n${items.map((_, i) => (found.includes(i) ? '🟩' : '⬛')).join('')}`;
     showResult($('tRes'), `${found.length} of 5`, found.length === 5 ? 'Full list.' : 'The full list is above.', share, 'top5', found.length);
   }
-  $('tf').onsubmit = (e) => {
-    e.preventDefault(); if (done) return;
-    const v = $('tIn').value.trim(); if (!v) return;
-    const k = norm(v), k2 = k.replace(/^(the|lake|mount|mt|river)/, '').replace(/(river|island|lake|sea)$/, '');
-    const i = items.findIndex((it) => it.keys.has(k) || it.keys.has(k2));
-    $('tIn').value = '';
+  const used = (o) => wrong.some((w) => norm(w) === norm(o.name)) || items.some((it, i) => found.includes(i) && [...o.keys].some((k) => it.keys.has(k)));
+  // The option a typed answer means: exact first, then the closest spelling.
+  function resolve(v) {
+    const k = norm(v); if (!k) return null;
+    const exact = opts.find((o) => o.keys.has(k)); if (exact) return exact;
+    let best = null, bd = 9;
+    for (const o of opts) for (const key of o.keys) { const d = editDist(k, key); if (d < bd) { bd = d; best = o; } }
+    return best && bd <= typoOk(k.length) ? best : null;
+  }
+  let act = -1, matches = [];
+  function closeOpts() { if (!$('tOpts')) return; $('tOpts').hidden = true; $('tIn').setAttribute('aria-expanded', 'false'); act = -1; }
+  function openOpts() {
+    if (done) return;
+    const k = norm($('tIn').value);
+    const left = opts.filter((o) => !used(o));
+    matches = !k ? left : left.filter((o) => norm(o.name).includes(k));
+    if (k && !matches.length) { const r = resolve($('tIn').value); if (r && !used(r)) matches = [r]; }
+    $('tOpts').innerHTML = matches.map((o, i) => `<li role="option" data-i="${opts.indexOf(o)}" aria-selected="${i === act}">${esc(o.name)}</li>`).join('') || '<li><small>Nothing like that on the list</small></li>';
+    $('tOpts').hidden = false; $('tIn').setAttribute('aria-expanded', 'true');
+    const a = $('tOpts').children[act]; if (a) a.scrollIntoView({ block: 'nearest' });
+  }
+  function guess(o) {
+    closeOpts(); $('tIn').value = '';
+    if (used(o)) { $('tMsg').textContent = 'You already tried that.'; return; }
+    const i = items.findIndex((it) => [...o.keys].some((k) => it.keys.has(k)));
     if (i >= 0) {
-      if (found.includes(i)) { $('tMsg').textContent = 'Already got that one.'; return; }
-      found.push(i); $('tMsg').textContent = `Yes, #${i + 1}.`; if (found.length < 5) sound('good');
+      found.push(i); $('tMsg').textContent = `Yes! ${items[i].name} is #${i + 1}.`;
       if (found.length === 5) return finish();
+      sound('good');
     } else {
-      if (wrong.map(norm).includes(k)) { $('tMsg').textContent = 'You already tried that.'; return; }
-      wrong.push(v); $('tMsg').textContent = 'Not on the list.'; if (wrong.length < STRIKES) sound('bad');
+      wrong.push(o.name); $('tMsg').textContent = `${o.name} isn't in the top 5.`;
       $('tIn').classList.remove('shake'); void $('tIn').offsetWidth; $('tIn').classList.add('shake');
       if (wrong.length >= STRIKES) return finish();
+      sound('bad');
     }
     save(); draw();
+  }
+  $('tIn').addEventListener('input', () => { act = -1; $('tMsg').textContent = ''; openOpts(); });
+  $('tIn').addEventListener('focus', openOpts);
+  $('tIn').addEventListener('click', openOpts);
+  $('tIn').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if ($('tOpts').hidden) openOpts(); if (!matches.length) return; act = (act + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length; openOpts(); }
+    if (e.key === 'Escape') closeOpts();
+  });
+  $('tOpts').addEventListener('mousedown', (e) => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); guess(opts[+li.dataset.i]); } });
+  $('tIn').addEventListener('blur', () => setTimeout(closeOpts, 150));
+  $('tf').onsubmit = (e) => {
+    e.preventDefault(); if (done) return;
+    const v = $('tIn').value.trim();
+    const o = act >= 0 && matches[act] ? matches[act] : resolve(v) || (matches.length === 1 && v ? matches[0] : null);
+    if (!v && !o) return;
+    if (!o) { $('tMsg').textContent = `Hmm, "${v}" isn't one of the options. Pick one from the list.`; sound('tap'); openOpts(); return; }
+    guess(o);
   };
   $('giveUp').onclick = finish;
   draw(); if (done) finish();
