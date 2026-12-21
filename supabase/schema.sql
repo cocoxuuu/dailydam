@@ -149,12 +149,9 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- Starting games (skipped if they're already there).
+-- Daily Dam's four games (skipped if they're already there). An admin opening the site also adds these.
+-- Any other game left in this table from before (Krillion, Spotle, Daily Tens) is ignored by the site.
 insert into public.games (id, name, kind, url, sort) values
-  ('krillion', 'Krillion', 'points', 'https://krillion.io/', 0),
-  ('spotle', 'Spotle', 'tries', 'https://spotle.movie/', 1),
-  ('daily-tens', 'Daily Tens', 'points', 'https://dailytens.com/', 2),
-  -- The Daily Dam Arcade (the home page). An admin opening it also adds these.
   ('dam-word', 'Dam Word', 'tries', '', 3),
   ('branch-out', 'Connect the Logs', 'tries', '', 4),
   ('reel', 'Movie Night', 'tries', '', 5),
@@ -165,8 +162,8 @@ on conflict (id) do nothing;
 update public.games set name = 'Connect the Logs' where id = 'branch-out' and name = 'Branch Out';
 update public.games set name = 'Movie Night' where id = 'reel' and name = 'Reel';
 
--- Quick check: should show games 7, rules 15, live_tables 4.
+-- Quick check: should show games 4, rules 15, live_tables 4.
 select
-  (select count(*) from public.games) as games,
+  (select count(*) from public.games where id in ('dam-word', 'branch-out', 'reel', 'top-5')) as games,
   (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as rules,
   (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as live_tables;

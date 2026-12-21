@@ -15,11 +15,12 @@
     hat: { none: 'None', bow: 'Bow', beanie: 'Beanie', cap: 'Cap', crown: 'Crown', headphones: 'Headphones', flower: 'Flower' },
     hold: { controller: 'Controller', mug: 'Mug', trophy: 'Trophy', none: 'Nothing' },
     face: { cute: 'Cute', happy: 'Happy', sparkly: 'Sparkly', sleepy: 'Sleepy', wink: 'Wink' },
+    glasses: { none: 'None', shades: 'Shades', round: 'Round', heart: 'Hearts', star: 'Stars' },
   };
   // Older saved beavers used these names; map them to the new ones.
   const LEGACY = { sweater: { navy: 'blue', white: 'cream', brown: 'butter' }, face: { round: 'sparkly', focused: 'cute' } };
   const PATTERN_INK = { blue: CREAM, cream: '#9fc3ec', butter: CREAM, red: CREAM, none: CREAM };
-  const DEFAULT = { type: 'boy', fur: 'caramel', sweater: 'none', pattern: 'plain', hat: 'none', hold: 'controller', face: 'cute' };
+  const DEFAULT = { type: 'boy', fur: 'caramel', sweater: 'none', pattern: 'plain', hat: 'none', hold: 'controller', face: 'cute', glasses: 'none' };
 
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const toHex = (a) => '#' + a.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -146,6 +147,18 @@
     if (c.face === 'wink') { eye(11, 11); arc(19, 11); }
     if (c.type === 'girl') { set(10, 10, EYE); set(21, 10, EYE); }
     set(9, 14, BLUSH); set(10, 14, BLUSH); set(21, 14, BLUSH); set(22, 14, BLUSH);
+    // sunglasses, over the eyes
+    if (c.glasses !== 'none') {
+      const G = {
+        shades: { pal: { L: '#1d1b2e', g: '#8a86b0' }, lens: ['LLLLL', 'LgLLL', '.LLL.'], frame: '#1d1b2e' },
+        round: { pal: { F: '#2b1a10', L: '#7cc4e0', g: '#e8f7ff' }, lens: ['.FFF.', 'FgLLF', 'FLLLF', '.FFF.'], frame: '#2b1a10' },
+        heart: { pal: { L: '#f06c9b', g: '#ffd6e6' }, lens: ['LL.LL', 'LgLLL', '.LLL.', '..L..'], frame: '#c2457a' },
+        star: { pal: { L: '#f6c94a', g: '#fff4c2', d: '#c8902a' }, lens: ['..L..', 'LgLLL', '.LLL.', 'L.d.L'], frame: '#c8902a' },
+      }[c.glasses];
+      for (const x0 of [9, 18]) G.lens.forEach((row, j) => [...row].forEach((ch, i) => { if (G.pal[ch]) set(x0 + i, 10 + j, G.pal[ch]); }));
+      for (let x = 14; x <= 17; x++) set(x, 11, G.frame);
+      set(7, 11, G.frame); set(8, 11, G.frame); set(23, 11, G.frame); set(24, 11, G.frame);
+    }
     // nose, mouth, buck teeth
     set(14, 14, EYE); set(15, 14, EYE); set(16, 14, EYE); set(17, 14, EYE); set(15, 13, EYE); set(16, 13, EYE);
     set(13, 15, L); set(18, 15, L);
@@ -187,7 +200,7 @@
 
   function randomLook() {
     const r = (g) => { const k = Object.keys(OPTIONS[g]); return k[Math.floor(Math.random() * k.length)]; };
-    return { type: r('type'), fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face') };
+    return { type: r('type'), fur: r('fur'), sweater: r('sweater'), pattern: r('pattern'), hat: r('hat'), hold: r('hold'), face: r('face'), glasses: Math.random() < 0.3 ? r('glasses') : 'none' };
   }
 
   window.Beaver = { svg: beaverSVG, grid, draw, OPTIONS, DEFAULT, random: randomLook };

@@ -1,6 +1,6 @@
 # Daily Dam
 
-A cozy daily leaderboard for your friends' daily games. Everyone signs up with their email and designs their own beaver (girl or boy, then fur, sweater, extras, what it's holding and its face), pastes their game results once a day, and watches the podium update live. There are daily winners, monthly leaderboards and an all-time board.
+A daily arcade for a group of friends: four puzzles a day, one shot each. Everyone signs up with their email and designs their own pixel beaver (girl or boy, then fur, sweater, extras, sunglasses, what it's holding and its face). Finished games post themselves, and the podium updates live. There are daily winners, monthly leaderboards, an all-time board, and friends.
 
 It's a plain website (HTML, CSS and JavaScript, no build step) with [Supabase](https://supabase.com) for sign-in and the database. Both are free at friend-group size.
 
@@ -19,7 +19,7 @@ With `config.js` left empty, the site runs in **demo mode**. Everything is saved
 ### 1. Create the database (about 5 minutes)
 
 1. Make a free account at supabase.com and create a new project. Pick a region near your friends.
-2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and your three starting games. At the bottom you'll see a check that should read **games 7, rules 15, live_tables 4**. It's safe to run again any time; it skips what already exists.
+2. Open **SQL Editor → New query**, paste everything in `supabase/schema.sql`, and press **Run**. This creates the tables, the rules that protect the data, and the four games. At the bottom you'll see a check that should read **games 4, rules 15, live_tables 4**. It's safe to run again any time; it skips what already exists.
 3. Open **Authentication → Emails → Templates → Magic Link** and add this line to the email body, so people also get a 6-digit code they can type in:
 
    ```
@@ -57,20 +57,19 @@ Sign in on the live site and make your beaver. Then, in the Supabase SQL Editor,
 update public.profiles set is_admin = true where name = 'YourBeaverName';
 ```
 
-Admins can edit and delete games, remove any score, and remove players.
+Admins can remove any score and remove players.
 
 ## Good to know
 
 - **Who can join:** anyone with the link can sign up with an email. If someone you don't know joins, remove them in the **Players** list at the bottom of the page (only admins see it).
 - **Email limits:** Supabase's built-in email sender only allows a handful of sign-in emails per hour, which is fine for testing. Before inviting the whole group, connect a free email service such as Resend in **Authentication → Emails → SMTP Settings**.
 - **Sleeping projects:** free Supabase projects pause after about a week with nobody using them. Daily play keeps yours awake. If it does pause, press **Restore** in the Supabase dashboard.
-- **Scoring:** each game is ranked by **highest number** (points) or **fewest guesses** (tries), plus a **fastest time** option. Admins change this with **Edit** in the Games list. New games start as highest number.
-- **Reading pasted results:** the site finds the game by its name or link in the pasted text. For the score it reads "3/10" as 3 (with "X/10", a failed round, ranking last), takes the largest number for points games, and reads times like 1:23. If it can't tell, it asks.
 - **Staying signed in:** people sign in once per device and stay signed in, because the session is saved in the browser and refreshed automatically. Leave **Authentication → Sessions → time-box** and **inactivity timeout** off so sessions never expire. A website saved to an iPhone home screen keeps its own storage, so people sign in once more there.
 - **Days:** each player's "today" follows their own clock.
 - **The arcade is the home page:** `index.html` has four games of our own: Dam Word, Connect the Logs, Movie Night and Top 5. Everyone gets the same puzzle each day. A finished game posts straight to the board when the player is signed in, so there's nothing to paste. A game finished before signing in is posted once the player joins. The first time an admin opens the arcade, its four games are added to the board. Old `arcade.html` links still work.
 - **Top 5 and Movie Night:** Top 5 answers are picked from a list of every option (all 50 states, every country, and so on), and spelling slips are fixed, so only a real wrong answer costs a strike. Movie Night shows each movie's poster, looked up on Wikipedia by the player's browser and remembered on their device; if one can't be found, a coloured stand-in shows instead.
-- **Rankings:** `rankings.html` has today's podium per game, today's winners, monthly and all-time wins, and the paste box for outside games such as Krillion, Spotle and Daily Tens.
+- **Rankings:** `rankings.html` has today's podium per game, today's winners, and monthly and all-time wins.
+- **Only the four games:** older games still in the database (Krillion, Spotle, Daily Tens) and their scores are hidden. To delete them and their old scores for good, run `delete from public.games where id in ('krillion', 'spotle', 'daily-tens');` in the SQL Editor.
 - **Friends:** every player has an invite link (Friends → Copy). Opening it and joining makes you friends straight away. You can also find a beaver by name and send a request, which they accept in their Friends panel. The **Friends / Everyone** switch on the home page and on Rankings picks whose scores you see. Friendships are private: each player only sees their own.
 
 ## Files
@@ -78,7 +77,7 @@ Admins can edit and delete games, remove any score, and remove players.
 | File | What it does |
 | --- | --- |
 | `index.html`, `arcade.js` | The home page: the arcade and its four games, plus friends' scores today |
-| `rankings.html`, `rankings.js` | Podiums, winners, monthly and all-time wins, pasting outside scores, the games list |
+| `rankings.html`, `rankings.js` | Podiums, winners, monthly and all-time wins |
 | `dam.js` | Shared by both pages: data, top bar, sign-in, beaver builder, friends and invite links |
 | `dam.css` | The look |
 | `scene.js` | The pixel sunset at the top of each page |

@@ -1,73 +1,16 @@
 // Rankings: today's podium per game, monthly and all-time wins, for friends or everyone.
 // Shared data, sign-in and friends live in dam.js (window.Dam).
 const D = window.Dam, api = D.api, B = D.B, S = D.S;
-const { $, esc, dkey, parseKey, todayKey, isTens, KINDS, ARCADE, isHttps, fmt, gById, sortedGames, gIcon, playUrl, kindWord, playLink } = D;
+const { $, esc, dkey, parseKey, todayKey, fmt, gById, sortedGames, gIcon, playUrl, kindWord, playLink } = D;
 
-let period = 'day', day = todayKey(), month = todayKey().slice(0, 7), sel = null, busy = false, forcedGame = null;
+let period = 'day', day = todayKey(), month = todayKey().slice(0, 7), sel = null;
 const initial = location.hash.slice(1);
 if (initial === 'month' || initial === 'all') period = initial;
-else if (initial && initial !== 'post') sel = initial;
+else if (initial) sel = initial;
 
 const me = () => S.me;
 const nm = (id) => (id === S.me ? 'You' : D.profile(id)?.name || 'Former player');
 const head = (id) => D.head(id);
-
-/* ---------- reading a pasted result ---------- */
-const flat = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-// Names a game might go by in a pasted result: its name, its site, and "10s" for "tens".
-function aliases(g) {
-  const n = flat(g.name), out = new Set([n, n.replace(/tens/g, '10s'), n.replace(/10s/g, 'tens')]);
-  try { if (isHttps(g.url)) out.add(flat(new URL(g.url).hostname.replace(/^www\./, '').split('.')[0])); } catch (e) {}
-  return [...out].filter((x) => x.length > 3);
-}
-function detectGame(text) {
-  const f = flat(text);
-  const hits = S.games.map((g) => ({ g, len: Math.max(0, ...aliases(g).filter((x) => f.includes(x)).map((x) => x.length)) })).filter((h) => h.len);
-  return hits.sort((a, b) => b.len - a.len)[0]?.g || null;
-}
-const GOOD = /🏆|✅|🟩|✔️|✔|☑️|💚/gu;
-const MARK = /🏆|✅|❌|❎|✖|🟩|🟥|🟨|🟧|🟦|🟪|🟫|⬛|⬜|✔️|✔|☑️|✖️|💚|🔴|🟢|🟡/gu;
-function readScore(g, text) {
-  let t = ' ' + text.replace(/https?:\/\/\S+/g, ' ').replace(/\b[\w-]+\.(?:com|io|movie|org|net|app|games?)\b\S*/gi, ' ')
-    .replace(/(?:#|no\.?|puzzle|day)\s*\d[\d,]*/gi, ' ')
-    .replace(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ') + ' ';
-  for (const x of S.games) t = t.split(new RegExp(x.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')).join(' ');
-  t = t.replace(/daily\s*(?:10s|tens)/gi, ' ').replace(/(\d)[,\u202f](\d{3})(?!\d)/g, '$1$2');
-  const hi = KINDS[g.kind]?.hi !== false;
-  // Daily Tens: every 🏆 is one right answer, every ❌ a miss.
-  if (isTens(g) && /🏆/u.test(t)) return (t.match(/🏆/gu) || []).length;
-  // Connect the Logs: "2 mistakes", or X when you ran out.
-  if (g.id === 'branch-out') { const m = t.match(/(\d+)\s*mistakes?/i); if (m) return +m[1]; if (/\bX\b/.test(t)) return 4; }
-  if (g.kind === 'time') { const m = t.match(/(\d+):(\d{2})(?::(\d{2}))?/); if (m) return m[3] ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2]; }
-  // "3/10" or "X/10"
-  const fr = t.match(/(?:^|[^\d])(\d+|X)\s*\/\s*(\d+)(?!\d)/i);
-  if (fr) return /x/i.test(fr[1]) ? (hi ? 0 : +fr[2] + 1) : +fr[1];
-  // "3 guesses", "7 correct", "got 7", "score: 7"
-  const w = hi ? t.match(/(\d+)\s*(?:correct|right|points?|pts)\b|(?:got|score[d:]?|scored)\s*:?\s*(\d+)/i)
-               : t.match(/(\d+)\s*(?:guess(?:es)?|tries|try|attempts?)\b|(?:in|took)\s*(\d+)\b/i);
-  if (w) return +(w[1] || w[2]);
-  // Emoji grid
-  const marks = t.match(MARK) || [];
-  if (marks.length) {
-    if (hi) return (t.match(GOOD) || []).length;
-    const rows = t.split('\n').filter((l) => (l.match(MARK) || []).length);
-    return rows.length > 1 ? rows.length : marks.length;
-  }
-  const n = (t.replace(/(\d),(\d{3})/g, '$1$2').match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((v) => !(v >= 2020 && v <= 2035));
-  if (!n.length) return null;
-  return hi ? Math.max(...n) : n[0];
-}
-function parseTyped(g, t) {
-  t = String(t).trim(); if (!t) return NaN;
-  if (g.kind === 'time' && t.includes(':')) return t.split(':').map(Number).reduce((a, b) => a * 60 + b, 0);
-  return Number(t.replace(/,/g, ''));
-}
-function reading() {
-  const text = $('fRaw').value;
-  const g = forcedGame ? gById(forcedGame) : detectGame(text);
-  const v = g && text.trim() ? readScore(g, text) : null;
-  return { text, g, v };
-}
 
 /* ---------- rendering ---------- */
 function renderControls() {
@@ -101,8 +44,7 @@ function renderDay() {
   else {
     const rows = D.ranked(g.id, day, who);
     $('gTitle').textContent = g.name;
-    const pu = playUrl(g); $('gPlay').hidden = !pu; if (pu) $('gPlay').href = pu;
-    $('gPlay').textContent = 'Play' + (ARCADE[g.id] ? ' →' : ' ↗'); $('gPlay').target = ARCADE[g.id] ? '_self' : '_blank'; $('gPlay').rel = ARCADE[g.id] ? '' : 'noopener';
+    $('gPlay').hidden = false; $('gPlay').href = playUrl(g); $('gPlay').textContent = 'Play →';
     $('gMeta').textContent = (rows.length ? rows.length + ' played · ' : '') + kindWord(g);
     const logs = (n) => `<div class="logs">${'<i></i>'.repeat(n)}</div>`;
     const slot = (r, place) => r
@@ -148,40 +90,12 @@ function renderPanel() {
   $('todayList').innerHTML = sortedGames().map((g) => {
     const s = S.scores.find((x) => x.game === g.id && x.date === t && x.uid === S.me);
     const r = s && D.ranked(g.id, t, D.circle()).find((x) => x.uid === S.me);
-    return `<li class="${s ? 'done' : ''}">${gIcon(g)}<b>${esc(g.name)}</b>${s ? `<span>${esc(fmt(g, s.score))} · #${r?.rank ?? '–'}</span>` : playLink(g) || '<span>Not yet</span>'}</li>`;
+    return `<li class="${s ? 'done' : ''}">${gIcon(g)}<b>${esc(g.name)}</b>${s ? `<span>${esc(fmt(g, s.score))} · #${r?.rank ?? '–'}</span>` : playLink(g)}</li>`;
   }).join('');
-  renderReading();
 }
 
-function renderReading() {
-  const { text, g, v } = reading();
-  const out = $('fRead'), pickRow = $('fPick'), typeRow = $('fTypeRow');
-  pickRow.hidden = true; typeRow.hidden = true;
-  if (!text.trim()) { out.textContent = ''; $('fGo').disabled = true; return; }
-  if (!g) {
-    out.textContent = 'Which game is this? Tap one:';
-    pickRow.hidden = false;
-    pickRow.innerHTML = sortedGames().filter((x) => !ARCADE[x.id]).map((x) => `<button type="button" class="ghost sm" data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join('');
-    $('fGo').disabled = true; return;
-  }
-  if (ARCADE[g.id] && !forcedGame) { out.innerHTML = `That looks like ${esc(g.name)}. Arcade games post by themselves when you finish them <a href="${esc(playUrl(g))}">on the home page</a>.`; $('fGo').disabled = true; return; }
-  const already = S.scores.some((x) => x.game === g.id && x.date === todayKey() && x.uid === S.me);
-  if (already) { out.textContent = `You've already posted ${g.name} today. Back tomorrow!`; $('fGo').disabled = true; return; }
-  const typed = $('fType').value.trim();
-  if (v == null && !typed) {
-    out.textContent = `Looks like ${g.name}, but I can't spot the score. Type it here:`;
-    typeRow.hidden = false; $('fGo').disabled = true; return;
-  }
-  if (typed) typeRow.hidden = false;
-  const val = typed ? parseTyped(g, typed) : v;
-  out.innerHTML = `<b>${esc(g.name)}</b> · ${esc(Number.isFinite(val) ? fmt(g, val) : '?')}${forcedGame ? '' : ' <button type="button" class="link" data-act="wrong">Not right?</button>'}`;
-  $('fGo').disabled = busy || !Number.isFinite(val) || val < 0;
-}
-
-function renderGames() {
-  const admin = D.isAdmin(), signedUp = S.me && D.myProfile();
-  $('glist').innerHTML = sortedGames().map((g) => `<div class="gcard" data-row="${esc(g.id)}">${gIcon(g)}<div class="gtx"><b>${esc(g.name)}</b><span>${ARCADE[g.id] ? 'Daily Dam arcade' : esc(kindWord(g))}</span></div><div class="row">${playLink(g)}${admin ? `<button type="button" class="ghost sm" data-edit="${esc(g.id)}">Edit</button><button type="button" class="ghost sm" data-rm="${esc(g.id)}">Delete</button>` : ''}</div></div>`).join('') || '<p class="note">No games yet.</p>';
-  $('addg').hidden = !signedUp;
+function renderPlayers() {
+  const admin = D.isAdmin();
   $('players').hidden = !admin;
   if (admin) $('plist').innerHTML = S.profiles.filter((p) => p.id !== S.me).map((p) => `<div class="gcard"><span class="hd">${head(p.id)}</span><div class="gtx"><b>${esc(p.name)}</b></div><button type="button" class="ghost sm" data-kick="${esc(p.id)}">Remove player</button></div>`).join('') || '<p class="note">No other players yet.</p>';
 }
@@ -189,40 +103,23 @@ function renderGames() {
 function render() {
   renderControls();
   if (period === 'day') renderDay(); else renderMonth();
-  renderPanel(); renderGames();
+  renderPanel(); renderPlayers();
   scene.setBeaver(D.myProfile()?.beaver || null);
 }
 
 /* ---------- events ---------- */
-const alertMsg = (id, t) => { $(id).textContent = t; };
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.period) { period = b.dataset.period; if (period === 'month') month = todayKey().slice(0, 7); history.replaceState(null, '', period === 'day' ? location.pathname : '#' + period); render(); }
   if (b.dataset.scope && b.closest('#scope')) D.setScope(b.dataset.scope);
   if (b.dataset.g) { sel = b.dataset.g; history.replaceState(null, '', '#' + sel); render(); if (b.classList.contains('win')) $('vDay').scrollIntoView({ behavior: 'smooth' }); }
-  if (b.dataset.act === 'wrong') { forcedGame = null; $('fPick').hidden = false; $('fPick').innerHTML = sortedGames().filter((x) => !ARCADE[x.id]).map((x) => `<button type="button" class="ghost sm" data-pick="${esc(x.id)}">${esc(x.name)}</button>`).join(''); $('fTypeRow').hidden = false; $('fRead').textContent = 'Pick the game, and type the score if it read it wrong:'; }
-  if (b.dataset.pick) { forcedGame = b.dataset.pick; renderReading(); }
   if (b.dataset.del) {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; return; }
     try { await api.deleteScore(b.dataset.del); await D.refresh({ scores: true }); } catch (err) { D.toast("Couldn't remove that entry."); }
   }
-  if (b.dataset.rm) {
-    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again: deletes its scores too'; return; }
-    try { await api.deleteGame(b.dataset.rm); await D.refresh({ games: true, scores: true }); } catch (err) { alertMsg('gMsg', "Couldn't delete."); }
-  }
   if (b.dataset.kick) {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again: removes their scores'; return; }
     try { await api.deletePlayer(b.dataset.kick); await D.refresh({ profiles: true, scores: true }); } catch (err) { D.toast("Couldn't remove that player."); }
-  }
-  if (b.dataset.edit) {
-    const g = gById(b.dataset.edit), row = b.closest('.gcard');
-    row.innerHTML = `<input id="en" value="${esc(g.name)}" aria-label="Game name"><select id="ek" aria-label="Ranking">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${g.kind === k ? ' selected' : ''}>${v.word}</option>`).join('')}</select><input id="eu" value="${esc(g.url || '')}" placeholder="https://" aria-label="Link"><button type="button" class="solid sm" data-save="${esc(g.id)}">Save</button>`;
-    $('en').focus();
-  }
-  if (b.dataset.save) {
-    const name = $('en').value.trim().slice(0, 40), url = $('eu').value.trim();
-    if (name) try { await api.updateGame({ id: b.dataset.save, name, kind: $('ek').value, url: isHttps(url) ? url.slice(0, 200) : '' }); } catch (err) { alertMsg('gMsg', "Couldn't save."); }
-    await D.refresh({ games: true });
   }
 });
 $('prev').addEventListener('click', () => { const d = parseKey(day); d.setDate(d.getDate() - 1); day = dkey(d); render(); });
@@ -230,41 +127,6 @@ $('next').addEventListener('click', () => { const d = parseKey(day); d.setDate(d
 const shiftM = (n) => { const d = parseKey(month + '-01'); d.setMonth(d.getMonth() + n); month = dkey(d).slice(0, 7); render(); };
 $('mPrev').addEventListener('click', () => shiftM(-1));
 $('mNext').addEventListener('click', () => shiftM(1));
-$('fRaw').addEventListener('input', () => { forcedGame = null; $('fType').value = ''; $('fMsg').textContent = ''; renderReading(); });
-$('fType').addEventListener('input', renderReading);
-
-$('pPost').addEventListener('submit', async (e) => {
-  e.preventDefault(); if (busy) return;
-  const { text, g, v } = reading(); if (!g) return;
-  const typed = $('fType').value.trim();
-  const val = typed ? parseTyped(g, typed) : v;
-  if (!Number.isFinite(val) || val < 0) return;
-  busy = true; $('fGo').disabled = true; $('fMsg').textContent = 'Saving…';
-  try {
-    await api.addScore({ game: g.id, date: todayKey(), score: val, raw: text.trim().slice(0, 600) });
-    $('fRaw').value = ''; $('fType').value = ''; forcedGame = null;
-    $('fMsg').textContent = `Locked in: ${g.name}, ${fmt(g, val)}.`;
-    day = todayKey(); sel = g.id; period = 'day';
-    await D.refresh({ scores: true });
-  } catch (err) {
-    $('fMsg').textContent = err.message === 'already' ? `You've already posted ${g.name} today.` : "Couldn't save. Check your connection and try again.";
-  }
-  busy = false; render();
-});
-
-$('addg').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = $('gName').value.trim().slice(0, 40), url = $('gUrl').value.trim();
-  if (!name) { $('gMsg').textContent = 'Give the game a name.'; return; }
-  if (S.games.some((g) => g.name.toLowerCase() === name.toLowerCase())) { $('gMsg').textContent = 'That game is already on the list.'; return; }
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'g' + Date.now();
-  try {
-    await api.addGame({ id, name, kind: 'points', url: isHttps(url) ? url.slice(0, 200) : '', sort: S.games.length });
-    $('gName').value = ''; $('gUrl').value = ''; $('gMsg').textContent = name + ' added.'; sel = id;
-    await D.refresh({ games: true });
-  } catch (err) { $('gMsg').textContent = "Couldn't add the game."; }
-});
-
 let lastToday = todayKey();
 setInterval(() => { const t = todayKey(); if (t !== lastToday) { if (day === lastToday) day = t; lastToday = t; render(); } }, 30000);
 
@@ -274,4 +136,4 @@ D.on((what) => {
   render();
 });
 render();
-D.ready.then(() => { render(); if (initial === 'post') $('post').scrollIntoView(); });
+D.ready.then(render);

@@ -53,32 +53,11 @@
    <div id="pBuild" hidden><p>Almost there: make your beaver to start posting.</p><button type="button" class="solid" data-act="build">Make my beaver</button></div>
    <div id="pMine" hidden>
     <ul class="todo" id="todayList"></ul>
-    <form id="pPost">
-     <h3>Post an outside game</h3>
-     <p class="hint">Played Krillion, Spotle or Daily Tens? Paste the share text and the score is read for you. Arcade games post on their own.</p>
-     <label class="sr" for="fRaw">Paste your result</label>
-     <textarea id="fRaw" rows="4" placeholder="Paste your result here"></textarea>
-     <p class="reading" id="fRead" aria-live="polite"></p>
-     <div class="pickrow" id="fPick" hidden></div>
-     <div id="fTypeRow" hidden><label for="fType">Score</label><input id="fType" inputmode="decimal" autocomplete="off"></div>
-     <button class="solid wide" id="fGo" disabled>Post score</button>
-     <p class="msg" id="fMsg" role="status"></p>
-    </form>
    </div>
   </aside>
  </div>
 
- <section id="games" aria-labelledby="gamesTitle">
-  <h2 class="sub" id="gamesTitle">All the games</h2>
-  <div class="glist" id="glist"></div>
-  <form class="card addg" id="addg" hidden>
-   <h3>Add a game</h3>
-   <p class="hint">Any daily game with a share button works. Scores get pasted on this page.</p>
-   <div class="row"><label class="sr" for="gName">Game name</label><input id="gName" maxlength="40" placeholder="Game name"><label class="sr" for="gUrl">Link</label><input id="gUrl" placeholder="https:// link (optional)"><button class="solid">Add</button></div>
-   <p class="msg" id="gMsg" role="status"></p>
-  </form>
-  <div id="players" hidden><h2 class="sub">Players (admin)</h2><div class="glist" id="plist"></div></div>
- </section>
+ <section id="players" hidden aria-labelledby="plTitle"><h2 class="sub" id="plTitle">Players (admin)</h2><div class="glist" id="plist"></div></section>
 </main>
 <p class="wrap foot"><span id="liveTx"></span></p>
 

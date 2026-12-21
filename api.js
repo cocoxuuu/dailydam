@@ -99,7 +99,7 @@
   }
 
   function demoApi() {
-    const KEY = 'daily-dam-demo-v3';
+    const KEY = 'daily-dam-demo-v4';
     const pad = (n) => String(n).padStart(2, '0');
     const dk = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
@@ -112,19 +112,18 @@
         { id: 'p3', name: 'Pebble', beaver: { type: 'girl', fur: 'caramel', sweater: 'brown', pattern: 'zigzag', hat: 'flower', hold: 'trophy', face: 'wink' } },
       ];
       const games = [
-        { id: 'krillion', name: 'Krillion', kind: 'points', url: 'https://krillion.io/', sort: 0 },
-        { id: 'spotle', name: 'Spotle', kind: 'tries', url: 'https://spotle.movie/', sort: 1 },
-        { id: 'daily-tens', name: 'Daily Tens', kind: 'points', url: 'https://dailytens.com/', sort: 2 },
-        { id: 'dam-word', name: 'Dam Word', kind: 'tries', url: '', sort: 3 },
-        { id: 'branch-out', name: 'Connect the Logs', kind: 'tries', url: '', sort: 4 },
-        { id: 'reel', name: 'Movie Night', kind: 'tries', url: '', sort: 5 },
-        { id: 'top-5', name: 'Top 5', kind: 'points', url: '', sort: 6 },
+        { id: 'dam-word', name: 'Dam Word', kind: 'tries', url: '', sort: 0 },
+        { id: 'branch-out', name: 'Connect the Logs', kind: 'tries', url: '', sort: 1 },
+        { id: 'reel', name: 'Movie Night', kind: 'tries', url: '', sort: 2 },
+        { id: 'top-5', name: 'Top 5', kind: 'points', url: '', sort: 3 },
       ];
+      // Sample results: Dam Word 1-7 (7 = missed), Connect the Logs 0-4 mistakes, Movie Night 1-9, Top 5 0-5.
+      const RANGE = { 'dam-word': [2, 7], 'branch-out': [0, 4], reel: [1, 9], 'top-5': [1, 5] };
       const scores = [];
       let n = 1;
-      for (let d = 0; d < 20; d++) for (const p of players) for (const g of games.slice(0, 3)) {
-        if ((d + p.id.length + g.sort) % 4 === 0 && d === 0 && p.id === 'p3') continue;
-        const v = g.kind === 'tries' ? 1 + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort) % 9) : g.id === 'daily-tens' ? 3 + ((d * 5 + p.id.charCodeAt(1)) % 8) : 400 + ((d * 137 + p.id.charCodeAt(1) * 211) % 900);
+      for (let d = 0; d < 20; d++) for (const p of players) for (const g of games) {
+        if (d === 0 && (p.id === 'p3' || g.sort > 1)) continue;
+        const [lo, hi] = RANGE[g.id], v = lo + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort * 5) % (hi - lo + 1));
         scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
       }
       return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, friends: [], next: n };

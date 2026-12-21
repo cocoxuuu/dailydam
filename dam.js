@@ -8,23 +8,20 @@
   const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const todayKey = () => dkey(new Date());
-  const isTens = (g) => g && (g.id === 'daily-tens' || /daily\s*(tens|10s)/i.test(g.name));
   const page = document.body.dataset.page || '';
 
   /* ---------- games and scores ---------- */
   const KINDS = { points: { hi: true, word: 'Highest score wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
   const isHttps = (u) => /^https:\/\//.test(u || '');
-  // The arcade's own games, played right here on the home page.
+  // Daily Dam's four games, played right on the home page. Any other game still in the database is ignored.
   const ARCADE = { 'dam-word': { max: 6, word: 'Fewest guesses wins' }, 'branch-out': { word: 'Fewest mistakes wins' }, reel: { max: 8, word: 'Fewest guesses wins' }, 'top-5': { word: 'Most answers wins' } };
-  const playUrl = (g) => (ARCADE[g.id] ? 'index.html#' + g.id : isHttps(g.url) ? g.url : '');
+  const playUrl = (g) => 'index.html#' + g.id;
   const kindWord = (g) => ARCADE[g.id]?.word || KINDS[g.kind]?.word || '';
-  const playLink = (g, text) => { const u = playUrl(g); return u ? `<a href="${esc(u)}"${ARCADE[g.id] ? '' : ' target="_blank" rel="noopener"'}>${text || (ARCADE[g.id] ? 'Play →' : 'Play ↗')}</a>` : ''; };
-  const LOGOS = { krillion: ['logos/krillion.png', '#060e22'], spotle: ['logos/spotle.png', '#0f1521'], 'daily-tens': ['logos/daily-tens.png', '#bacce0'],
-    'dam-word': ['logos/dam-word.png', '#10252d'], 'branch-out': ['logos/branch-out.png', '#10252d'], reel: ['logos/reel.png', '#10252d'], 'top-5': ['logos/top-5.png', '#10252d'] };
+  const playLink = (g, text) => `<a href="${esc(playUrl(g))}">${text || 'Play →'}</a>`;
+  const LOGOS = { 'dam-word': ['logos/dam-word.png', '#10252d'], 'branch-out': ['logos/branch-out.png', '#10252d'], reel: ['logos/reel.png', '#10252d'], 'top-5': ['logos/top-5.png', '#10252d'] };
   const gIcon = (g) => LOGOS[g.id] ? `<img class="logo-img" src="${LOGOS[g.id][0]}" style="background:${LOGOS[g.id][1]}" alt="">` : `<span class="ic" aria-hidden="true">${esc(g.name.charAt(0))}</span>`;
   const fmt = (g, v) => {
     if (!g) return String(v);
-    if (isTens(g)) return v + ' correct';
     if (g.id === 'branch-out') return v >= 4 ? 'out of mistakes' : v + (v == 1 ? ' mistake' : ' mistakes');
     if (g.id === 'top-5') return v + ' of 5';
     if (ARCADE[g.id]?.max) return v > ARCADE[g.id].max ? 'X/' + ARCADE[g.id].max : v + '/' + ARCADE[g.id].max;
@@ -79,9 +76,8 @@
       const r = await api.load(what);
       S.me = api.userId();
       if (r.profiles) S.profiles = r.profiles;
-      // Daily Tens is always "most right wins", even if the database still says otherwise.
-      if (r.games) S.games = r.games.map((g) => (isTens(g) ? { ...g, kind: 'points' } : g));
-      if (r.scores) S.scores = r.scores;
+      if (r.games) S.games = r.games.filter((g) => ARCADE[g.id]);
+      if (r.scores) S.scores = r.scores.filter((x) => ARCADE[x.game]);
       if (r.friends) S.friends = r.friends;
       S.loaded = true; S.error = false;
     } catch (e) {
@@ -260,7 +256,7 @@
     girl: { type: 'girl', hat: 'bow', face: 'happy', sweater: 'none', pattern: 'plain', fur: 'sand' },
     boy: { type: 'boy', hat: 'none', face: 'cute', sweater: 'blue', pattern: 'stripes', fur: 'caramel' },
   };
-  const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', hold: 'Holding', face: 'Face' };
+  const LABELS = { fur: 'Fur', sweater: 'Sweater', pattern: 'Sweater pattern', hat: 'Extras', glasses: 'Sunglasses', hold: 'Holding', face: 'Face' };
   // Join makes a new account; Sign in uses email + password; 'newpw' sets a new password.
   let authMode = 'join';
   function setAuthMode(m) {
@@ -429,7 +425,7 @@
   })();
 
   window.Dam = {
-    api, B, S, $, esc, pad, dkey, parseKey, todayKey, isTens, page, ready,
+    api, B, S, $, esc, pad, dkey, parseKey, todayKey, page, ready,
     on: (f) => subs.push(f), refresh, toast,
     profile, myProfile, name, head, isAdmin, friendIds, friendState, openFriends, openOnb, setAuthMode,
     KINDS, ARCADE, isHttps, playUrl, kindWord, playLink, gIcon, fmt, gById, sortedGames, ranked, circle, scopeName, setScope,
