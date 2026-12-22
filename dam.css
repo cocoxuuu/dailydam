@@ -483,3 +483,11 @@ h2.drtitle{margin:24px auto 0}
 .mine .plist{margin-bottom:8px}
 .invrow{margin-top:10px}
 .invrow .hint{margin:0}
+
+.ihead{grid-column:1/-1;margin:6px 0 0;font:400 12px/1 Silkscreen,monospace;letter-spacing:.08em;color:var(--mut)}
+.ihead:first-child{margin-top:0}
+.ipv.room{height:auto;background:none;overflow:hidden}
+.ipv.room svg{width:100%;height:auto;display:block}
+.stage{padding:0}
+.stage .spot{width:100%}
+.stage .plank{display:none}

@@ -94,12 +94,15 @@
   // The shop. Fur, face and girl/boy are always free; everything else is bought with logs.
   const SHOP = {
     sweater: { blue: 3, cream: 3, butter: 3, red: 3 },
-    pattern: { stripes: 4, dots: 4, zigzag: 4 },
-    hat: { bow: 5, flower: 5, beanie: 6, cap: 6, headphones: 8, crown: 25 },
-    glasses: { round: 6, shades: 8, heart: 10, star: 12 },
+    outfit: { hoodie: 6, overalls: 6, hawaiian: 8, dress: 10, puffer: 10, varsity: 12, leather: 14, tuxedo: 18 },
+    hat: { bow: 4, clip: 4, flower: 5, beanie: 6, cap: 6, partyhat: 6, beret: 7, flowercrown: 8, headphones: 8, cowboy: 10, tophat: 14, tiara: 15, halo: 20, crown: 25 },
+    glasses: { round: 5, shades: 6, aviator: 8, heart: 8, three: 8, star: 10 },
     hold: { mug: 4, controller: 5, trophy: 15 },
+    backdrop: { cozy: 8, beach: 10, sakura: 12, snow: 12, night: 15, aurora: 20, neon: 20 },
+    decor: { plant: 5, lamp: 6, guitar: 8, armchair: 10, bookshelf: 10, tree: 12, fishtank: 14, arcade: 20 },
   };
-  const NAKED = { sweater: 'none', pattern: 'plain', hat: 'none', glasses: 'none', hold: 'none' };
+  // Old patterns are no longer sold; beavers who have one keep it.
+  const NAKED = { sweater: 'none', outfit: 'none', hat: 'none', glasses: 'none', hold: 'none', backdrop: 'sunset', decor: 'none' };
   const price = (k, v) => SHOP[k]?.[v] || 0;
   const owns = (k, v) => !price(k, v) || S.wardrobe.some((w) => w.item === k + ':' + v);
   // Strip anything not owned, e.g. before saving a beaver.

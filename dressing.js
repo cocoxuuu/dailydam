@@ -5,28 +5,32 @@ const { $, esc } = D;
 const sound = (x) => window.Sfx && Sfx.play(x);
 
 const CATS = [
-  ['sweater', 'Sweaters', 'Cozy knits.'],
-  ['pattern', 'Patterns', 'Patterns show on a sweater.'],
-  ['hat', 'Hats & extras', 'Top it off.'],
-  ['glasses', 'Sunglasses', 'Too cool for the dam.'],
-  ['hold', 'Holding', 'Something for the paws.'],
-  ['free', 'Fur & face', 'Always free.'],
+  ['clothes', 'Outfits', 'Jackets, a dress, a tux, or a cozy sweater.', ['outfit', 'sweater']],
+  ['hat', 'Hats & hair', 'Hats, clips, crowns and more.', ['hat']],
+  ['glasses', 'Sunglasses', 'Too cool for the dam.', ['glasses']],
+  ['hold', 'Holding', 'Something for the paws.', ['hold']],
+  ['room', 'My room', 'A background and a piece of furniture for your spot.', ['backdrop', 'decor']],
+  ['free', 'Fur & face', 'Always free.', ['type', 'fur', 'face']],
 ];
+// Wearing an outfit takes the sweater off, and the other way round.
+const PARTNER = { outfit: 'sweater', sweater: 'outfit' };
+const put = (o, k, v) => { o[k] = v; if (PARTNER[k] && v !== 'none') o[PARTNER[k]] = 'none'; return o; };
+const restore = (k) => { const c = current(); look[k] = c[k]; if (PARTNER[k]) look[PARTNER[k]] = c[PARTNER[k]]; };
 const NAMES = { none: 'Nothing', plain: 'Plain', heart: 'Hearts', star: 'Stars', round: 'Round', controller: 'Controller' };
 const nameOf = (k, v) => (k === 'sweater' && v !== 'none' ? baseName(k, v) + ' sweater' : k === 'pattern' && v !== 'plain' ? baseName(k, v) + ' pattern' : baseName(k, v));
 const baseName = (k, v) => NAMES[v] || (typeof B.OPTIONS[k][v] === 'string' && !B.OPTIONS[k][v].startsWith('#') && B.OPTIONS[k][v] !== 'transparent' ? B.OPTIONS[k][v] : v[0].toUpperCase() + v.slice(1));
-let cat = 'sweater', look = null, savedKey = '', tryOn = null, saving = null;
+let cat = 'clothes', look = null, savedKey = '', tryOn = null, saving = null;
 
 const current = () => B.normalize(D.myProfile()?.beaver || { ...B.DEFAULT, ...D.NAKED });
 function sync() {
   const k = JSON.stringify(current());
-  if (k !== savedKey) { savedKey = k; look = { ...current(), ...(tryOn ? { [tryOn.k]: tryOn.v } : {}) }; }
+  if (k !== savedKey) { savedKey = k; look = { ...current() }; if (tryOn) put(look, tryOn.k, tryOn.v); }
 }
 
 function render() {
   sync();
   const me = S.me && D.myProfile();
-  $('stage').innerHTML = B.svg(look, { view: 'full', noLog: true });
+  $('stage').innerHTML = B.room(look);
   $('purse').textContent = me ? D.logs() : '–';
   $('purseNote').textContent = me ? `${D.earned()} earned · ${D.earned() - D.logs()} spent` : '';
   $('drOut').hidden = !!S.me; $('drBuild').hidden = !S.me || !!me; $('welcome').textContent = D.WELCOME;
@@ -43,20 +47,19 @@ function render() {
   // categories
   $('cats').innerHTML = CATS.map(([k, label]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="${cat === k}">${label}</button>`).join('');
   const C = CATS.find((c) => c[0] === cat);
-  $('catHint').textContent = cat === 'pattern' && look.sweater === 'none' ? 'Patterns show on a sweater, so these are shown on a blue one.' : C[2];
+  $('catHint').textContent = C[2];
   // items
-  let cards = [];
-  if (cat === 'free') {
-    cards = [...Object.keys(B.OPTIONS.type).map((v) => ['type', v]), ...Object.keys(B.OPTIONS.fur).map((v) => ['fur', v]), ...Object.keys(B.OPTIONS.face).map((v) => ['face', v])];
-  } else cards = Object.keys(B.OPTIONS[cat]).map((v) => [cat, v]);
-  $('items').innerHTML = cards.map(([k, v]) => {
+  const cards = C[3].flatMap((k) => Object.keys(B.OPTIONS[k]).filter((v) => !(k === 'sweater' && v === 'none')).map((v) => [k, v]));
+  const heads = { outfit: 'Outfits', sweater: 'Sweaters', backdrop: 'Backgrounds', decor: 'Furniture' };
+  $('items').innerHTML = cards.map(([k, v], i) => {
+    const head = heads[k] && (i === 0 || cards[i - 1][0] !== k) ? `<h3 class="ihead">${heads[k]}</h3>` : '';
     const p = D.price(k, v), own = D.owns(k, v), on = look[k] === v, wearing = current()[k] === v;
-    let preview = { ...look, [k]: v };
-    if (k === 'pattern' && preview.sweater === 'none') preview.sweater = 'blue';
-    const view = ['hat', 'glasses', 'face', 'type'].includes(k) ? 'head' : 'full';
+    const preview = put({ ...look }, k, v);
+    const view = ['hat', 'glasses', 'face', 'type'].includes(k) ? 'head' : ['backdrop', 'decor'].includes(k) ? 'room' : 'full';
     const state = wearing ? '<span class="st on">Wearing</span>' : own ? '<span class="st own">Owned</span>' : `<span class="st price">${D.LOGICON}${p}</span>`;
     const label = k === 'type' ? (v === 'girl' ? 'Girl' : 'Boy') : k === 'fur' ? v[0].toUpperCase() + v.slice(1) + ' fur' : nameOf(k, v);
-    return `<button type="button" class="item${on ? ' sel' : ''}${own ? '' : ' locked'}" data-k="${k}" data-v="${v}" aria-pressed="${on}"><span class="ipv ${view}">${B.svg(preview, { view, noLog: true })}</span><span class="inm">${esc(label)}</span>${state}</button>`;
+    const art = view === 'room' ? B.room(k === 'decor' ? { ...preview, backdrop: 'cozy', ...(look.backdrop !== 'sunset' ? { backdrop: look.backdrop } : {}) } : preview) : B.svg(preview, { view, noLog: true });
+    return `${head}<button type="button" class="item${on ? ' sel' : ''}${own ? '' : ' locked'}" data-k="${k}" data-v="${v}" aria-pressed="${on}"><span class="ipv ${view}">${art}</span><span class="inm">${esc(label)}</span>${state}</button>`;
   }).join('');
   // log book
   const list = me ? D.earnings() : [];
@@ -98,12 +101,12 @@ document.addEventListener('click', async (e) => {
   if (b.dataset.k && b.closest('#items')) {
     const k = b.dataset.k, v = b.dataset.v;
     // Only one thing on trial at a time: anything else goes back to what you own.
-    if (tryOn && tryOn.k !== k) look[tryOn.k] = current()[tryOn.k];
-    look[k] = v;
+    if (tryOn && tryOn.k !== k) restore(tryOn.k);
+    put(look, k, v);
     if (D.owns(k, v)) { tryOn = null; sound('select'); render(); if (S.me && D.myProfile()) { clearTimeout(saving); saving = setTimeout(save, 250); } }
     else { tryOn = { k, v }; sound('pop'); render(); }
   }
-  if (b.dataset.act === 'takeoff') { look[tryOn.k] = current()[tryOn.k]; tryOn = null; sound('tap'); render(); }
+  if (b.dataset.act === 'takeoff') { restore(tryOn.k); tryOn = null; sound('tap'); render(); }
   if (b.dataset.buy) {
     const [k, v] = b.dataset.buy.split(':'), p = D.price(k, v);
     if (D.logs() < p) return;
@@ -111,7 +114,7 @@ document.addEventListener('click', async (e) => {
     try {
       await api.buyItem(k + ':' + v, p);
       await D.refresh({ wardrobe: true });
-      tryOn = null; look[k] = v; sound('win');
+      tryOn = null; put(look, k, v); sound('win');
       await save();
       $('drMsg').textContent = `${nameOf(k, v)} is yours ✓`;
       D.toast(`Bought ${nameOf(k, v)} for ${p} logs!`);
