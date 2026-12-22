@@ -491,3 +491,26 @@ h2.drtitle{margin:24px auto 0}
 .stage{padding:0}
 .stage .spot{width:100%}
 .stage .plank{display:none}
+
+/* ===== Archive ===== */
+.archbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:14px;background:#3a2c18;border:2px solid #6b5428;border-radius:4px;padding:8px 12px;color:#f6d79a;position:relative;z-index:2}
+.archbar .solid{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:4px;text-decoration:none}
+.archbar .nav{margin-left:auto;display:flex;gap:6px}
+.archbar .nav a{color:#f6d79a;text-decoration:none;border:2px solid #6b5428;border-radius:4px;padding:8px 10px;font:700 13px/1 'Space Mono',monospace}
+.archlock p{color:var(--mut);max-width:560px}
+.archlock .row{align-items:center;margin-top:6px}
+.archlock .solid{display:inline-flex;align-items:center;gap:6px}
+.archive{padding-bottom:20px}
+.archive .sechead{align-items:baseline;flex-wrap:wrap;gap:8px 14px}
+.archlist{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.archlist a{display:grid;gap:4px;padding:10px 12px;background:var(--panel);border:2px solid var(--line);border-radius:4px;text-decoration:none;color:var(--tx)}
+.archlist a:hover{border-color:var(--mut)}
+.archlist li.cur a{border-color:var(--brand)}
+.archlist b{font:700 16px/1 'Space Grotesk',sans-serif}
+.archlist span{font-size:12.5px;color:var(--mut)}
+.archlist .ads{display:flex;gap:4px;margin-top:2px}
+.ad{width:12px;height:12px;border-radius:2px;background:var(--tile2);display:block}
+.ad.open{background:none;border:2px solid var(--brand)}
+.ad.on{background:var(--brand)}
+.archlist li.empty{color:var(--mut);grid-column:1/-1}
+@media(max-width:560px){.archbar .nav{margin-left:0}.archlist{grid-template-columns:repeat(3,1fr)}}

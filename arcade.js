@@ -4,10 +4,17 @@ const api = window.DamApi;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const today = new Date(); today.setHours(0, 0, 0, 0);
-const DAY = Math.round((today - new Date(2026, 11, 1)) / 864e5) + 1;
+const realToday = new Date(); realToday.setHours(0, 0, 0, 0);
+const TODAY_DAY = Math.round((realToday - new Date(2026, 11, 1)) / 864e5) + 1;
+// The archive: index.html?day=N plays an earlier day's puzzles (unlocked with logs, just for fun).
+const askDay = parseInt(new URLSearchParams(location.search).get('day'), 10);
+const ARCHIVE = askDay >= 1 && askDay < TODAY_DAY;
+const ARCH_COST = 2;
+const today = ARCHIVE ? new Date(2026, 11, askDay) : realToday;
+const DAY = ARCHIVE ? askDay : TODAY_DAY;
 const pad2 = (n) => String(n).padStart(2, '0');
-const DATE = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+const keyOf = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const DATE = keyOf(today);
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
@@ -590,8 +597,50 @@ async function sync() {
   // Played on another device before this page knew? Lock the game here too.
   if (S.loaded && !synced) { synced = true; if (posted[BOARD[current].id] != null && !(store.get(current) || {}).done) show(current); }
   if ($('saveTx') && !$('saveTx').dataset.done) saveNote();
+  if (ARCHIVE && $('main').querySelector('.archlock')) show(current);
   friendsToday();
+  archiveList();
 }
+
+/* ---------- the archive ---------- */
+const archKey = (key, day = DAY) => `archive:${BOARD[key].id}:${day}`;
+const unlocked = (key, day = DAY) => D.S.wardrobe.some((w) => w.item === archKey(key, day));
+const playedOn = (key, date) => { try { const s = JSON.parse(localStorage.getItem(`dd-arc-${key}-${date}`)); if (s && s.done) return true; } catch (e) {} return D.S.scores.some((x) => x.uid === D.S.me && x.game === BOARD[key].id && x.date === date); };
+const nice = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function archiveList() {
+  const box = $('archList'); if (!box) return;
+  $('arCost').textContent = ARCH_COST;
+  const items = [];
+  for (let n = TODAY_DAY - 1; n >= 1; n--) {
+    const d = new Date(2026, 11, n), date = keyOf(d);
+    const dots = GAMES.map(([key, name]) => { const st = playedOn(key, date) ? 'on' : unlocked(key, n) ? 'open' : ''; return `<i class="ad ${st}" title="${esc(name)}: ${st === 'on' ? 'played' : st === 'open' ? 'unlocked' : 'locked'}"></i>`; }).join('');
+    items.push(`<li${n === DAY && ARCHIVE ? ' class="cur"' : ''}><a href="index.html?day=${n}"><b>#${n}</b><span>${nice(d)}</span><span class="ads">${dots}</span></a></li>`);
+  }
+  box.innerHTML = items.join('') || '<li class="empty">Past days show up here from tomorrow.</li>';
+}
+// Shown in place of an archive game until it's unlocked.
+function archiveLock(key) {
+  if (!ARCHIVE || store.get(key) || unlocked(key)) return false;
+  const g = GAMES.find((x) => x[0] === key), S = D.S, me = S.me && D.myProfile();
+  let body;
+  if (!S.me) body = `<p>Join to play past puzzles. Each one costs ${ARCH_COST} logs, and you earn logs by playing the daily games.</p><div class="row"><button type="button" class="solid" data-act="join">Join</button><button type="button" class="ghost" data-act="signin">Sign in</button></div>`;
+  else if (!me) body = '<p>Finish your beaver to use the archive.</p><button type="button" class="solid" data-act="build">Make my beaver</button>';
+  else if (S.wardrobeReady === false) body = '<p>The archive needs a quick database update first (run supabase/schema.sql).</p>';
+  else {
+    const have = D.logs(), can = have >= ARCH_COST;
+    body = `<p>Missed this one? Unlock it for <b>${ARCH_COST} logs</b> and play it any time. Archive games are just for fun: they don't go on the rankings or earn logs.</p>
+      <div class="row"><button type="button" class="solid" data-unlock="${key}" ${can ? '' : 'disabled'}>${can ? `Play for ${ARCH_COST}` : `Need ${ARCH_COST - have} more`} ${D.LOGICON}</button><span class="hint">You have ${have} ${have === 1 ? 'log' : 'logs'}.</span></div>${can ? '' : '<p class="hint">Play today\'s games to earn more.</p>'}`;
+  }
+  $('main').innerHTML = `<div class="ghead"><h2>${g[1]} <small>#${DAY}</small></h2><p>From ${nice(today)}.</p></div><div class="card archlock">${body}</div>`;
+  return true;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-unlock]'); if (!b) return;
+  const key = b.dataset.unlock; if (D.logs() < ARCH_COST) return;
+  b.disabled = true;
+  try { await api.buyItem(archKey(key), ARCH_COST); await D.refresh({ wardrobe: true }); sound('win'); D.toast(`Unlocked ${BOARD[key].name} #${DAY}. Have fun!`); show(key); }
+  catch (err) { b.disabled = false; D.toast("Couldn't unlock that just now."); }
+});
 function saveNote() {
   const el = $('saveTx'); if (!el) return;
   if (!D.S.me) el.innerHTML = '<button type="button" class="link" data-act="join">Join</button> or <button type="button" class="link" data-act="signin">sign in</button> to put this on the board and see how your friends did.';
@@ -601,6 +650,7 @@ async function submit(key, score, raw) {
   const el = $('saveTx'); if (!el) return;
   const id = BOARD[key].id, board = `<a href="rankings.html#${id}">See the rankings</a>`;
   const S = D.S;
+  if (ARCHIVE) { el.dataset.done = 1; el.innerHTML = 'Archive game: just for fun, it doesn\'t go on the rankings. <a href="index.html">Back to today</a>'; return; }
   if (!S.me || !D.myProfile()) {
     // Not signed in yet: keep the result and post it once they are.
     store.set('pending-' + key, { score, raw }); saveNote(); return;
@@ -623,7 +673,7 @@ async function submit(key, score, raw) {
 }
 // Results finished before signing in get posted once there's a beaver to post them as.
 async function postPending() {
-  if (!D.S.me || !D.myProfile()) return;
+  if (ARCHIVE || !D.S.me || !D.myProfile()) return;
   for (const [key, g] of Object.entries(BOARD)) {
     const p = store.get('pending-' + key);
     if (!p) continue;
@@ -672,7 +722,7 @@ function lockedElsewhere(key) {
   const id = BOARD[key].id, s = store.get(key);
   if (posted[id] == null || (s && s.done)) return false;
   const g = GAMES.find((x) => x[0] === key);
-  $('main').innerHTML = `<div class="ghead"><h2>${g[1]} <small>#${DAY}</small></h2></div><div class="card"><h3 style="font-size:20px">Already played today</h3><p style="color:var(--mut)">You posted ${esc(g[5](posted[id]))} from another device. New puzzle tomorrow.</p><a class="solid" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;text-decoration:none" href="rankings.html#${id}">See the rankings</a></div>`;
+  $('main').innerHTML = `<div class="ghead"><h2>${g[1]} <small>#${DAY}</small></h2></div><div class="card"><h3 style="font-size:20px">${ARCHIVE ? `You played this on ${nice(today)}` : 'Already played today'}</h3><p style="color:var(--mut)">You posted ${esc(g[5](posted[id]))}${ARCHIVE ? '. Pick another day from the archive below.' : ' from another device. New puzzle tomorrow.'}</p><a class="solid" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;text-decoration:none" href="rankings.html#${id}">See the rankings</a></div>`;
   return true;
 }
 
@@ -692,16 +742,22 @@ function tabs() {
   }).join('');
   $('tabs').querySelectorAll('canvas').forEach((cv) => pxDraw(cv, ...ICONS[cv.dataset.i], 4));
   const played = GAMES.filter(([id]) => (store.get(id) || {}).done || posted[BOARD[id].id] != null).length;
-  $('streak').textContent = `${played}/4 played today`;
+  $('streak').textContent = ARCHIVE ? `${played}/4 played` : `${played}/4 played today`;
 }
 function show(id, scroll) {
   cleanup(); cleanup = () => {}; current = id; tabs();
-  if (!lockedElsewhere(id)) GAMES.find((g) => g[0] === id)[3]();
+  if (!lockedElsewhere(id) && !archiveLock(id)) GAMES.find((g) => g[0] === id)[3]();
   const hash = '#' + BOARD[id].id; if (location.hash !== hash) history.replaceState(null, '', hash);
   if (scroll) $('main').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('.tab'); if (t) { sound('pop'); show(t.dataset.g, true); } });
-$('dayTag').textContent = `Day #${DAY} · ` + today.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+$('dayTag').textContent = (ARCHIVE ? 'Archive · ' : '') + `Day #${DAY} · ` + nice(today);
+if (ARCHIVE) {
+  const bar = $('archBar'); bar.hidden = false;
+  bar.innerHTML = `<a class="solid sm" href="index.html">← Back to today</a><span>Playing <b>Day #${DAY}</b> from the archive</span><span class="nav">${DAY > 1 ? `<a href="index.html?day=${DAY - 1}" aria-label="Older day">‹ #${DAY - 1}</a>` : ''}${DAY + 1 < TODAY_DAY ? `<a href="index.html?day=${DAY + 1}" aria-label="Newer day">#${DAY + 1} ›</a>` : ''}</span>`;
+  $('ftTitle').textContent = `${nice(today)} at the dam`;
+  document.title = `Archive #${DAY} · Daily Dam`;
+}
 const scene = window.Scene.start($('scene'));
 const fromHash = () => (Object.entries(BOARD).find(([, g]) => '#' + g.id === location.hash) || ['word'])[0];
 addEventListener('hashchange', () => { const k = fromHash(); if (k !== current) show(k, true); });

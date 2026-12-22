@@ -18,6 +18,7 @@
  <div class="htext"><h1>DAILY DAM</h1><p>Daily arcade for the beavers</p><small>4 games · one shot each · bragging rights reset at midnight</small></div>
  <div class="wrap hmeta"><span id="dayTag"></span><span id="streak"></span></div></header>
 <div class="wrap picker"><nav class="tabs" role="tablist" aria-label="Games" id="tabs"></nav></div>
+<div class="wrap archbar" id="archBar" hidden></div>
 <main class="wrap" id="main"></main>
 
 <section class="wrap ftoday" aria-labelledby="ftTitle">
@@ -25,6 +26,10 @@
   <div class="seg" id="ftSeg" role="group" aria-label="Whose scores" hidden><button type="button" data-scope="friends">Friends</button><button type="button" data-scope="all">Everyone</button></div>
   <a class="more" href="rankings.html">Full rankings →</a></div>
  <div id="ftBody" aria-live="polite"></div>
+</section>
+<section class="wrap archive" id="archive" aria-labelledby="arTitle">
+ <div class="sechead"><h2 id="arTitle">The archive</h2><span class="hint">Missed a day? Unlock a past game for <b id="arCost"></b> logs.</span></div>
+ <ul class="archlist" id="archList"></ul>
 </section>
 <p class="wrap foot">One try per game per day. New puzzles at midnight.</p>
 
