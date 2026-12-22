@@ -353,6 +353,7 @@
     if (/invalid login|invalid credentials/i.test(m)) return 'Wrong email or password.';
     if (/not confirmed/i.test(m)) return 'This email still needs confirming. Check your inbox for the confirm link.';
     if (/password/i.test(m) && /(least|short|weak|characters)/i.test(m)) return 'Password needs at least 6 characters.';
+    if (/sending (confirmation|recovery|magic link)? ?email|smtp/i.test(m)) return "Sign-up emails aren't working right now, so the account couldn't be made. Try again in a few minutes, or tell the person who runs Daily Dam.";
     if (/rate|seconds|too many/i.test(m)) return 'Too many tries just now. Wait a minute and try again.';
     return 'Something went wrong. ' + (m ? '(' + m + ')' : 'Try again.');
   }
