@@ -514,3 +514,31 @@ h2.drtitle{margin:24px auto 0}
 .ad.on{background:var(--brand)}
 .archlist li.empty{color:var(--mut);grid-column:1/-1}
 @media(max-width:560px){.archbar .nav{margin-left:0}.archlist{grid-template-columns:repeat(3,1fr)}}
+
+/* Rare Wood */
+.rwbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.rwbar>b{margin-left:auto;font:700 14px 'Space Mono',ui-monospace,monospace}
+.rwl{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--brand);color:#0b120e;border-radius:4px;box-shadow:0 4px 0 #8a5a22;font:400 26px/1 Silkscreen,monospace}
+.rwdots{display:flex;gap:5px}
+.rwdots i{width:18px;height:18px;border-radius:50%;background:var(--tile);border:2px solid var(--line)}
+.rwdots i.now{border-color:var(--brand)}
+.rwdots i.none{background:#000}
+.rwst{color:var(--accent)}
+.rwtime{height:10px;background:var(--tile);border-radius:4px;overflow:hidden;margin:14px 0}
+.rwtime i{display:block;height:100%;background:var(--water)}
+.rwtime i.low{background:var(--bad)}
+#rf input{flex:1;min-width:150px}
+.rwkey{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.wood{display:inline-block;padding:3px 9px;border-radius:4px;font:700 12px/1.5 'Space Mono',ui-monospace,monospace;color:#1b0f06;white-space:nowrap}
+.wood.none{background:var(--tile2);color:var(--mut)}
+.w0.wood,.rwdots i.w0{background:#b89f86}
+.w1.wood,.rwdots i.w1{background:#ecd08a}
+.w2.wood,.rwdots i.w2{background:#e0a052}
+.w3.wood,.rwdots i.w3{background:#a8623a;color:#fff}
+.w4.wood,.rwdots i.w4{background:#8e2f33;color:#fff}
+.w5.wood,.rwdots i.w5{background:#2b2140;color:#fff;box-shadow:0 0 0 2px #b79cf0}
+.rwlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rwlist li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;background:var(--tile);border-radius:4px;padding:10px 14px}
+.rwlist small,.rwlist .hint{grid-column:1/-1;color:var(--mut)}
+.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1000px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tab:last-child{grid-column:1/-1}}

@@ -1,4 +1,4 @@
-// Daily Dam Arcade: four daily games. Finished games post straight to the Daily Dam board.
+// Daily Dam Arcade: five daily games. Finished games post straight to the Daily Dam board.
 const WORDS = window.DD_WORDS;
 const api = window.DamApi;
 
@@ -560,16 +560,131 @@ function top5() {
   draw(); if (done) finish();
 }
 
+/* ---------- 5. Rare Wood ---------- */
+// Five prompts, one letter a day. Every answer has to start with the letter, and the rarer the word, the more it scores.
+// The prompts and word lists are big, so rare-words.js is only fetched when this game is opened.
+const WOODS = [['Twig', 20, '🟫'], ['Pine', 35, '🟨'], ['Oak', 50, '🟧'], ['Walnut', 65, '🟥'], ['Mahogany', 80, '🟪'], ['Ebony', 100, '🟦']];
+const RARE_SECS = 30;
+let rareLoad = null;
+const loadRare = () => rareLoad || (rareLoad = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'rare-words.js'; s.onload = () => ok(window.DD_RARE);
+  s.onerror = () => { rareLoad = null; s.remove(); no(new Error('offline')); };
+  document.head.append(s);
+}));
+function rareWood() {
+  const head = (letter) => `<div class="ghead"><h2>Rare Wood <small>#${DAY}</small></h2><p>Five prompts, ${RARE_SECS} seconds each. Every answer must start with ${letter ? `<b>${letter}</b>` : "today's letter"}, and rarer words score more.</p></div>`;
+  let gone = false, timer = null;
+  cleanup = () => { gone = true; clearInterval(timer); };
+  $('main').innerHTML = head() + '<div class="card" id="rw"><p class="msg">Chopping the wood…</p></div><div id="rRes"></div>';
+  loadRare().then((data) => { if (!gone) play(data); }, () => {
+    if (gone) return;
+    $('rw').innerHTML = '<p class="msg">Couldn\'t load today\'s prompts. Check your connection.</p><button type="button" class="solid" id="rAgain">Try again</button>';
+    $('rAgain').onclick = () => show('rare');
+  });
+
+  function play(data) {
+    const code = data.days[(DAY - 1) % data.days.length], L = code[0].toUpperCase();
+    const cats = [...code.slice(1)].map((c) => data.cats[c < 'a' ? c.charCodeAt(0) - 65 : c.charCodeAt(0) - 71]);
+    const startsRight = (k) => k[0] === code[0];
+    // Per prompt: known = answers most people could think of (also used to fix spelling), all = everything accepted.
+    const books = cats.map((c) => {
+      const known = [], all = new Map();
+      c.k.forEach((t, tier) => t.split('|').forEach((w) => { const k = norm(w); if (k && startsRight(k)) { known.push({ w, k, tier }); all.set(k, tier); } }));
+      c.x.forEach((t, tier) => t.split('|').forEach((k) => { if (k && startsRight(k) && !all.has(k)) all.set(k, tier); }));
+      return { known, all };
+    });
+    // at = when the open prompt started, so reloading the page doesn't give more time. res = finished prompts ({a, k, t}, or t: -1 for none).
+    const st = Object.assign({ at: 0, res: [], done: false, score: 0 }, store.get('rare'));
+    const pts = (r) => (r.t < 0 ? 0 : WOODS[r.t][1]);
+    const total = () => st.res.reduce((n, r) => n + pts(r), 0);
+    const save = () => { st.score = total(); store.set('rare', st); };
+    $('main').querySelector('.ghead').outerHTML = head(L);
+
+    // What a typed answer means on this prompt: exact, then singular/plural, then a small spelling slip in a well-known word.
+    function find(v) {
+      const { known, all } = books[st.res.length], k = norm(v);
+      const forms = [k, k + 's', k + 'es', k.replace(/s$/, ''), k.replace(/es$/, ''), k.replace(/ies$/, 'y'), k.replace(/y$/, 'ies')];
+      for (const f of forms) if (f.length > 1 && all.has(f)) return { k: f, t: all.get(f), a: known.find((o) => o.k === f)?.w || v.toLowerCase() };
+      let best = null, bd = 9;
+      for (const o of known) { const d = editDist(k, o.k); if (d < bd) { bd = d; best = o; } }
+      return best && bd <= (k.length <= 4 ? 0 : k.length <= 7 ? 1 : 2) ? { k: best.k, t: best.tier, a: best.w } : null;
+    }
+    const chip = (r) => (r.t < 0 ? '<span class="wood none">No answer</span>' : `<span class="wood w${r.t}">${WOODS[r.t][0]} +${WOODS[r.t][1]}</span>`);
+    // A couple of rare answers that were there for the taking.
+    const could = (i) => books[i].known.filter((o) => o.k !== st.res[i].k && o.tier > Math.max(1, st.res[i].t)).sort((a, b) => b.tier - a.tier).slice(0, 2).map((o) => o.w);
+    const bar = () => `<div class="rwbar"><span class="rwl" aria-label="Today's letter: ${L}">${L}</span><span class="rwdots">${cats.map((_, i) => `<i class="${st.res[i] ? (st.res[i].t < 0 ? 'none' : 'w' + st.res[i].t) : i === st.res.length && st.at ? 'now' : ''}"></i>`).join('')}</span><b>${total()} pts</b></div>`;
+
+    function start() {
+      $('rw').innerHTML = `${bar()}<div class="rb-prompt">Today's letter is ${L}</div>
+        <p>You get one accepted answer per prompt. If a word isn't on the list, keep trying until time runs out.</p>
+        <div class="rwkey">${WOODS.map((w, i) => `<span class="wood w${i}">${w[0]} ${w[1]}</span>`).join('')}</div>
+        <p class="hint">The clock keeps running if you leave during a prompt. You can take a break between prompts.</p>
+        <button type="button" class="solid" id="rGo">Start</button>`;
+      $('rGo').onclick = open;
+    }
+    function open() { st.at = Date.now(); save(); ask(); }
+    function ask() {
+      const i = st.res.length, left = () => Math.max(0, st.at + RARE_SECS * 1000 - Date.now());
+      clearInterval(timer);
+      if (!left()) return close({ a: '', k: '', t: -1 });
+      $('rw').innerHTML = `${bar()}<div class="cap">Prompt ${i + 1} of ${cats.length}</div><div class="rb-prompt">${esc(cats[i].q)}<br><span class="rwst">starting with ${L}</span></div>
+        <div class="rwtime"><i id="rBar"></i></div>
+        <form id="rf" class="row" autocomplete="off"><label class="sr" for="rIn">Your answer</label><input id="rIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="40" placeholder="${L}…"><button class="solid">Chop</button><button type="button" class="link" id="rSkip">Skip</button></form>
+        <p class="msg"><span id="rSec" aria-hidden="true"></span> <span id="rMsg" role="status"></span></p>`;
+      const input = $('rIn'), say = (m) => { $('rMsg').textContent = m; sound('bad'); input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); input.select(); };
+      const tick = () => {
+        const ms = left();
+        if (!ms) { sound('bad'); return close({ a: '', k: '', t: -1 }); }
+        $('rBar').style.width = ms / RARE_SECS / 10 + '%'; $('rBar').classList.toggle('low', ms < 8000); $('rSec').textContent = Math.ceil(ms / 1000) + 's';
+      };
+      $('rf').onsubmit = (e) => {
+        e.preventDefault();
+        if (!left()) return tick();
+        const v = input.value.trim().replace(/^(an?|the)\s+(?=\S)/i, ''), k = norm(v);
+        if (!k) return;
+        if (!startsRight(k)) return say(`It has to start with ${L}.`);
+        const hit = find(v);
+        if (!hit) return say(`"${v}" isn't on the list. Try another.`);
+        if (st.res.some((r) => r.k === hit.k)) return say(`You've already used ${hit.a} today.`);
+        sound('good'); close(hit);
+      };
+      $('rSkip').onclick = () => close({ a: '', k: '', t: -1 });
+      timer = setInterval(tick, 200); tick(); input.focus({ preventScroll: true });
+    }
+    function close(r) {
+      clearInterval(timer); st.res.push(r); st.at = 0;
+      if (st.res.length === cats.length) { st.done = true; save(); return finish(); }
+      save(); between();
+    }
+    function between() {
+      const i = st.res.length - 1, r = st.res[i], c = could(i);
+      $('rw').innerHTML = `${bar()}<div class="cap">${esc(cats[i].q)}</div><div class="rb-prompt">${r.t < 0 ? 'No answer this time' : esc(r.a)}</div><p>${chip(r)}</p>
+        ${c.length ? `<p class="hint">Rarer wood: ${c.map(esc).join(', ')}</p>` : ''}<button type="button" class="solid" id="rNext">Next prompt</button>`;
+      $('rNext').onclick = open; $('rNext').focus({ preventScroll: true });
+    }
+    function finish() {
+      const n = total(), max = cats.length * 100;
+      $('rw').innerHTML = `${bar()}<ul class="rwlist">${st.res.map((r, i) => { const c = could(i); return `<li><small>${esc(cats[i].q)}</small><b>${r.t < 0 ? '–' : esc(r.a)}</b>${chip(r)}${c.length ? `<span class="hint">Rarer wood: ${c.map(esc).join(', ')}</span>` : ''}</li>`; }).join('')}</ul>`;
+      sound(n >= 150);
+      const share = `Rare Wood #${DAY} (${L}) ${n}/${max}\n${st.res.map((r) => (r.t < 0 ? '⬛' : WOODS[r.t][2])).join('')}`;
+      showResult($('rRes'), `${n} of ${max}`, n >= 300 ? 'Top-shelf timber.' : n >= 150 ? 'A solid stack.' : 'New letter tomorrow.', share, 'rare', n);
+    }
+    if (st.done) finish(); else if (st.at) ask(); else if (st.res.length) between(); else start();
+  }
+}
+
 const { pxDraw, ICONS } = window.Scene;
 
 /* ---------- Daily Dam connection ---------- */
 // Each arcade game is a game on the Daily Dam board. Scores: Dam Word and Movie Night = guesses used
-// (a miss counts as one more than allowed), Connect the Logs = mistakes (4 = ran out), Top 5 = answers found.
+// (a miss counts as one more than allowed), Connect the Logs = mistakes (4 = ran out), Top 5 = answers found,
+// Rare Wood = points out of 500.
 const BOARD = {
   word: { id: 'dam-word', name: 'Dam Word', kind: 'tries' },
   branch: { id: 'branch-out', name: 'Connect the Logs', kind: 'tries' },
   reel: { id: 'reel', name: 'Movie Night', kind: 'tries' },
   top5: { id: 'top-5', name: 'Top 5', kind: 'points' },
+  rare: { id: 'rare-wood', name: 'Rare Wood', kind: 'points' },
 };
 let posted = {};
 const D = window.Dam;
@@ -733,6 +848,7 @@ const GAMES = [
   ['branch', 'Connect the Logs', 'Four groups of four', branchOut, (s) => s.score + (s.score === 1 ? ' mistake' : ' mistakes'), (v) => (v >= 4 ? 'out of mistakes' : v + (v === 1 ? ' mistake' : ' mistakes'))],
   ['reel', 'Movie Night', 'Guess the movie', reel, (s) => (s.score ? s.score + '/8' : 'X/8'), (v) => (v > 8 ? 'X/8' : v + '/8')],
   ['top5', 'Top 5', 'Name the whole list', top5, (s) => s.score + '/5', (v) => v + '/5'],
+  ['rare', 'Rare Wood', 'One letter, rarest word', rareWood, (s) => s.score + ' pts', (v) => v + ' pts'],
 ];
 let current = 'word';
 function tabs() {
@@ -742,7 +858,7 @@ function tabs() {
   }).join('');
   $('tabs').querySelectorAll('canvas').forEach((cv) => pxDraw(cv, ...ICONS[cv.dataset.i], 4));
   const played = GAMES.filter(([id]) => (store.get(id) || {}).done || posted[BOARD[id].id] != null).length;
-  $('streak').textContent = ARCHIVE ? `${played}/4 played` : `${played}/4 played today`;
+  $('streak').textContent = ARCHIVE ? `${played}/${GAMES.length} played` : `${played}/${GAMES.length} played today`;
 }
 function show(id, scroll) {
   cleanup(); cleanup = () => {}; current = id; tabs();

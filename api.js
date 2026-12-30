@@ -105,7 +105,7 @@
   }
 
   function demoApi() {
-    const KEY = 'daily-dam-demo-v4';
+    const KEY = 'daily-dam-demo-v5';
     const pad = (n) => String(n).padStart(2, '0');
     const dk = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dk(d); };
@@ -122,15 +122,16 @@
         { id: 'branch-out', name: 'Connect the Logs', kind: 'tries', url: '', sort: 1 },
         { id: 'reel', name: 'Movie Night', kind: 'tries', url: '', sort: 2 },
         { id: 'top-5', name: 'Top 5', kind: 'points', url: '', sort: 3 },
+        { id: 'rare-wood', name: 'Rare Wood', kind: 'points', url: '', sort: 4 },
       ];
-      // Sample results: Dam Word 1-7 (7 = missed), Connect the Logs 0-4 mistakes, Movie Night 1-9, Top 5 0-5.
-      const RANGE = { 'dam-word': [2, 7], 'branch-out': [0, 4], reel: [1, 9], 'top-5': [1, 5] };
+      // Sample results: Dam Word 1-7 (7 = missed), Connect the Logs 0-4 mistakes, Movie Night 1-9, Top 5 0-5, Rare Wood 0-500 in fives.
+      const RANGE = { 'dam-word': [2, 7], 'branch-out': [0, 4], reel: [1, 9], 'top-5': [1, 5], 'rare-wood': [36, 71] };
       const scores = [];
       let n = 1;
       for (let d = 0; d < 20; d++) for (const p of players) for (const g of games) {
         if (d === 0 && (p.id === 'p3' || g.sort > 1)) continue;
         const [lo, hi] = RANGE[g.id], v = lo + ((d * 7 + p.id.charCodeAt(1) * 3 + g.sort * 5) % (hi - lo + 1));
-        scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
+        scores.push({ id: String(n++), uid: p.id, game: g.id, date: ago(d), score: g.id === 'rare-wood' ? v * 5 : v, raw: '', at: Date.now() - d * 864e5 - n * 6e4 });
       }
       return { me: null, email: '', profiles: players.map((p) => ({ ...p, admin: false })), games, scores, friends: [], next: n };
     }

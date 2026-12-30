@@ -164,21 +164,22 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- Daily Dam's four games (skipped if they're already there). An admin opening the site also adds these.
+-- Daily Dam's five games (skipped if they're already there). An admin opening the site also adds these.
 -- Any other game left in this table from before (Krillion, Spotle, Daily Tens) is ignored by the site.
 insert into public.games (id, name, kind, url, sort) values
   ('dam-word', 'Dam Word', 'tries', '', 3),
   ('branch-out', 'Connect the Logs', 'tries', '', 4),
   ('reel', 'Movie Night', 'tries', '', 5),
-  ('top-5', 'Top 5', 'points', '', 6)
+  ('top-5', 'Top 5', 'points', '', 6),
+  ('rare-wood', 'Rare Wood', 'points', '', 7)
 on conflict (id) do nothing;
 
 -- Arcade games that were renamed (their scores stay as they are).
 update public.games set name = 'Connect the Logs' where id = 'branch-out' and name = 'Branch Out';
 update public.games set name = 'Movie Night' where id = 'reel' and name = 'Reel';
 
--- Quick check: should show games 4, rules 17, live_tables 4.
+-- Quick check: should show games 5, rules 17, live_tables 4.
 select
-  (select count(*) from public.games where id in ('dam-word', 'branch-out', 'reel', 'top-5')) as games,
+  (select count(*) from public.games where id in ('dam-word', 'branch-out', 'reel', 'top-5', 'rare-wood')) as games,
   (select count(*) from pg_policies where schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends', 'wardrobe')) as rules,
   (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('profiles', 'games', 'scores', 'friends')) as live_tables;
