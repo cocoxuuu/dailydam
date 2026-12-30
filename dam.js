@@ -13,17 +13,18 @@
   /* ---------- games and scores ---------- */
   const KINDS = { points: { hi: true, word: 'Highest score wins' }, tries: { hi: false, word: 'Fewest guesses wins' }, time: { hi: false, word: 'Fastest time wins' } };
   const isHttps = (u) => /^https:\/\//.test(u || '');
-  // Daily Dam's four games, played right on the home page. Any other game still in the database is ignored.
-  const ARCADE = { 'dam-word': { max: 6, word: 'Fewest guesses wins' }, 'branch-out': { word: 'Fewest mistakes wins' }, reel: { max: 8, word: 'Fewest guesses wins' }, 'top-5': { word: 'Most answers wins' } };
+  // Daily Dam's five games, played right on the home page. Any other game still in the database is ignored.
+  const ARCADE = { 'dam-word': { max: 6, word: 'Fewest guesses wins' }, 'branch-out': { word: 'Fewest mistakes wins' }, reel: { max: 8, word: 'Fewest guesses wins' }, 'top-5': { word: 'Most answers wins' }, 'rare-wood': { word: 'Most points wins' } };
   const playUrl = (g) => 'index.html#' + g.id;
   const kindWord = (g) => ARCADE[g.id]?.word || KINDS[g.kind]?.word || '';
   const playLink = (g, text) => `<a href="${esc(playUrl(g))}">${text || 'Play →'}</a>`;
-  const LOGOS = { 'dam-word': ['logos/dam-word.png', '#10252d'], 'branch-out': ['logos/branch-out.png', '#10252d'], reel: ['logos/reel.png', '#10252d'], 'top-5': ['logos/top-5.png', '#10252d'] };
+  const LOGOS = { 'dam-word': ['logos/dam-word.png', '#10252d'], 'branch-out': ['logos/branch-out.png', '#10252d'], reel: ['logos/reel.png', '#10252d'], 'top-5': ['logos/top-5.png', '#10252d'], 'rare-wood': ['logos/rare-wood.png', '#10252d'] };
   const gIcon = (g) => LOGOS[g.id] ? `<img class="logo-img" src="${LOGOS[g.id][0]}" style="background:${LOGOS[g.id][1]}" alt="">` : `<span class="ic" aria-hidden="true">${esc(g.name.charAt(0))}</span>`;
   const fmt = (g, v) => {
     if (!g) return String(v);
     if (g.id === 'branch-out') return v >= 4 ? 'out of mistakes' : v + (v == 1 ? ' mistake' : ' mistakes');
     if (g.id === 'top-5') return v + ' of 5';
+    if (g.id === 'rare-wood') return v + ' pts';
     if (ARCADE[g.id]?.max) return v > ARCADE[g.id].max ? 'X/' + ARCADE[g.id].max : v + '/' + ARCADE[g.id].max;
     if (g.kind === 'time') return Math.floor(v / 60) + ':' + pad(Math.round(v % 60));
     if (g.kind === 'tries') return v + (v == 1 ? ' guess' : ' guesses');
@@ -64,11 +65,12 @@
     if (game === 'branch-out') return v >= 4 ? 1 : v === 0 ? 3 : 2;
     if (game === 'reel') return v > 8 ? 1 : v <= 3 ? 3 : 2;
     if (game === 'top-5') return v >= 5 ? 3 : v >= 3 ? 2 : 1;
+    if (game === 'rare-wood') return v >= 300 ? 3 : v >= 150 ? 2 : 1;
     return 1;
   }
   const logWhy = (game, v) => {
     const n = logsFor(game, v);
-    return n === 3 ? 'great result' : n === 2 ? (game === 'top-5' ? '3 or more found' : 'solved') : 'played';
+    return n === 3 ? 'great result' : n === 2 ? (game === 'top-5' ? '3 or more found' : game === 'rare-wood' ? '150 points or more' : 'solved') : 'played';
   };
   // Who had the best score, per game per finished day, among everyone.
   function crowns() {
